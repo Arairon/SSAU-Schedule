@@ -175,7 +175,11 @@ async function start() {
 async function connectionCheck(opts: { sendOnline?: boolean } = {}) {
   let success = false
   while (!success) {
-    let e: Error | null = null
+    const status = {
+      url: api.health["~path"],
+      data: null as unknown | null,
+      err: null as Error | null
+    }
     await api.health
       .get({
         headers: {
@@ -184,16 +188,17 @@ async function connectionCheck(opts: { sendOnline?: boolean } = {}) {
       })
       .then((res) => {
         success = res.data === "ok"
+        status.data = res.data
       })
       .catch((err: Error) => {
-        e = err
+        status.err = err
       })
 
     if (!success) {
       log.warn("Unable to connect to schedule server", {
         tag: "init",
         user: "Elysia",
-        object: e,
+        object: status,
       })
       await new Promise((resolve) => setTimeout(resolve, 1000))
     }

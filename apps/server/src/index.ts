@@ -116,23 +116,30 @@ const scheduler = new ToadScheduler()
 async function connectionCheck(opts: { sendOnline?: boolean } = {}) {
   let success = false
   while (!success) {
-    let e: Error | null = null
+    const status = {
+      url: botApi.health["~path"],
+      data: null as unknown | null,
+      err: null as Error | null
+    }
     await botApi.health
       .get({
         headers: {
           "x-internal-api-secret": env.SCHED_SERVER_INTERNAL_API_SECRET,
         },
       })
-      .then((res) => (success = res.data === "ok"))
+      .then((res) => {
+        success = res.data === "ok"
+        status.data = res.data
+      })
       .catch((err: Error) => {
-        e = err
+        status.err = err
       })
 
     if (!success) {
-      log.warn("Unable to connect to bot server", {
+      log.warn("Unable to connect to schedule server", {
         tag: "init",
         user: "Elysia",
-        object: e,
+        object: status,
       })
       await new Promise((resolve) => setTimeout(resolve, 1000))
     }
