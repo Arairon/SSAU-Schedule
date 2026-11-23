@@ -15,7 +15,7 @@ const InvalidateWeekSchema = z
     groupId: z.coerce.number().int().optional(),
     year: z.coerce.number().int().optional(),
     number: z.coerce.number().int().optional(),
-    hard: z.coerce.boolean().optional()
+    hard: z.coerce.boolean().optional(),
   })
   .refine(
     (data) =>
@@ -73,16 +73,19 @@ export const app = new Elysia()
       const where = body.all
         ? {}
         : {
-          ...(body.owner !== undefined ? { owner: body.owner } : {}),
-          ...(body.groupId !== undefined ? { groupId: body.groupId } : {}),
-          ...(body.year !== undefined ? { year: body.year } : {}),
-          ...(body.number !== undefined ? { number: body.number } : {}),
-        }
+            ...(body.owner !== undefined ? { owner: body.owner } : {}),
+            ...(body.groupId !== undefined ? { groupId: body.groupId } : {}),
+            ...(body.year !== undefined ? { year: body.year } : {}),
+            ...(body.number !== undefined ? { number: body.number } : {}),
+          }
       const hard = body.hard ?? false
 
       const result = await db.week.updateMany({
         where,
-        data: { cachedUntil: new Date(0), updatedAt: hard ? new Date(0) : undefined },
+        data: {
+          cachedUntil: new Date(0),
+          updatedAt: hard ? new Date(0) : undefined,
+        },
       })
 
       return { updated: result.count }
@@ -156,12 +159,12 @@ export const app = new Elysia()
     async ({ body }) => {
       const action = body.hard
         ? (filter: WeekImageWhereInput) =>
-          db.weekImage.deleteMany({ where: filter })
+            db.weekImage.deleteMany({ where: filter })
         : (filter: WeekImageWhereInput) =>
-          db.weekImage.updateMany({
-            where: filter,
-            data: { validUntil: new Date() },
-          })
+            db.weekImage.updateMany({
+              where: filter,
+              data: { validUntil: new Date() },
+            })
       let res: Awaited<ReturnType<typeof action>>
       if (body.all) {
         res = await action({})

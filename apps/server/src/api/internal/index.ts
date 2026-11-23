@@ -37,7 +37,11 @@ export const app = new Elysia({ prefix: "/internal" }).guard(
         return getVersionInfo()
       })
       .post("/botOnline", ({ body }) => {
-        log.info("Bot has come online", { tag: "API", user: "bot", object: body as object })
+        log.info("Bot has come online", {
+          tag: "API",
+          user: "bot",
+          object: body as object,
+        })
       })
       .group("/schedule", (app) => app.use(routesSchedule))
       .group("/user", (app) => app.use(routesUser))

@@ -191,7 +191,11 @@ export async function getTimetable(
       >,
     ) => void
   },
-): Promise<TimetableWithDiff & { requestInfo: { week: WeekObject & { timetable: null } } }> {
+): Promise<
+  TimetableWithDiff & {
+    requestInfo: { week: WeekObject & { timetable: null } }
+  }
+> {
   const now = new Date()
   const weekNumber = weekN || getWeekFromDate(now)
   const year = (opts?.year ?? 0) || getCurrentYearId()
@@ -224,7 +228,10 @@ export async function getTimetable(
       loggingTag: opts?.loggingTag,
     })
     if (cachedTimetable) {
-      return { ...cachedTimetable, requestInfo: { week: { ...week, timetable: null } } }
+      return {
+        ...cachedTimetable,
+        requestInfo: { week: { ...week, timetable: null } },
+      }
     }
   }
 
@@ -260,7 +267,7 @@ export async function getTimetable(
       week.timetable && week.timetableHash !== timetable.hash
         ? (getTimetablesDiff(week.timetable, timetable) ?? undefined)
         : undefined,
-    requestInfo: { week: { ...week, timetable: null } }
+    requestInfo: { week: { ...week, timetable: null } },
   }
 }
 
@@ -279,10 +286,9 @@ async function getTimetableWithImage(
     ignoreSubgroup?: boolean
     loggingTag?: string // An optional tag to add to all logs for this request.
     onUpdate?: (
-      update:
-        | RequestStateUpdate<
-          "updatingWeek" | "generatingTimetable" | "generatingImage" | "error"
-        >
+      update: RequestStateUpdate<
+        "updatingWeek" | "generatingTimetable" | "generatingImage" | "error"
+      >,
       // Possible idea for future
       // | RequestStateUpdateWithData<"foundOldImage", { tgId: string, timetableHash: string, stylemap: string }>,
     ) => void
@@ -291,7 +297,7 @@ async function getTimetableWithImage(
   timetable: TimetableWithDiff
   image: Omit<WeekImage, "data"> & { data: Buffer }
   requestInfo: {
-    week: WeekObject & { timetable: null },
+    week: WeekObject & { timetable: null }
     imageFromCache: boolean
   }
 }> {
@@ -330,13 +336,14 @@ async function getTimetableWithImage(
   log.info(
     `Requested Image ${stylemap}/${week.groupId}/${week.year}/${week.number}`,
     {
-      user: user.id, tag: opts?.loggingTag,
+      user: user.id,
+      tag: opts?.loggingTag,
       object: {
         opts: {
           ...opts,
           onUpdate: !!opts?.onUpdate,
-        }
-      }
+        },
+      },
     },
   )
 
@@ -380,8 +387,8 @@ async function getTimetableWithImage(
         }),
         requestInfo: {
           week: timetable.requestInfo.week,
-          imageFromCache: true
-        }
+          imageFromCache: true,
+        },
       }
     } else {
       log.debug(
@@ -431,8 +438,8 @@ async function getTimetableWithImage(
     image: Object.assign(createdImage, { data: image }),
     requestInfo: {
       week: timetable.requestInfo.week,
-      imageFromCache: false
-    }
+      imageFromCache: false,
+    },
   }
 }
 
@@ -487,10 +494,13 @@ function selectGroupsToQuery(
   lessons: ReadonlyArray<{ groups: ReadonlyArray<Group> }>,
 ): Group[] {
   const uncoveredLessons = new Set(lessons.map((_, index) => index))
-  const groupCoverage = new Map<number, {
-    group: Group
-    lessonIndexes: Set<number>
-  }>()
+  const groupCoverage = new Map<
+    number,
+    {
+      group: Group
+      lessonIndexes: Set<number>
+    }
+  >()
 
   lessons.forEach((lesson, lessonIndex) => {
     for (const group of lesson.groups) {
@@ -508,9 +518,7 @@ function selectGroupsToQuery(
 
   const selectedGroups: Group[] = []
   while (uncoveredLessons.size > 0) {
-    let bestCoverage:
-      | { group: Group; lessonIndexes: Set<number> }
-      | undefined
+    let bestCoverage: { group: Group; lessonIndexes: Set<number> } | undefined
     let bestCoveredCount = 0
 
     for (const coverage of groupCoverage.values()) {

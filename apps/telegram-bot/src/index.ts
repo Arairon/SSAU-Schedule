@@ -10,7 +10,6 @@ import cors from "@elysiajs/cors"
 import { api } from "./serverClient"
 import type { Update } from "grammy/types"
 
-
 let requestIdCounter = 0
 
 const app = new Elysia()
@@ -49,7 +48,7 @@ const app = new Elysia()
             request,
             body,
             query,
-            params
+            params,
           },
           error,
           ip: server?.requestIP(request),
@@ -142,12 +141,13 @@ function init_bot_webhook() {
 
 async function start() {
   log.info("SSAU Schedule telegram bot starting", {
-    user: "server", tag: "init",
+    user: "server",
+    tag: "init",
     object: {
       version: getVersionString(),
       buildDate: getVersionInfo().buildDate,
     },
-    objectPretty: true
+    objectPretty: true,
   })
 
   const tls = await getTlsOptions()
@@ -189,14 +189,11 @@ async function connectionCheck(opts: { sendOnline?: boolean } = {}) {
       })
 
     if (!success) {
-      log.warn(
-        "Unable to connect to schedule server",
-        {
-          tag: "init",
-          user: "Elysia",
-          object: e,
-        },
-      )
+      log.warn("Unable to connect to schedule server", {
+        tag: "init",
+        user: "Elysia",
+        object: e,
+      })
       await new Promise((resolve) => setTimeout(resolve, 1000))
     }
   }
@@ -205,13 +202,16 @@ async function connectionCheck(opts: { sendOnline?: boolean } = {}) {
     user: "Elysia",
   })
   if (opts.sendOnline) {
-    await api.botOnline.post({
-      version: getVersionString({ format: "long" }),
-    }, {
-      headers: {
-        "x-internal-api-secret": env.SCHED_SERVER_INTERNAL_API_SECRET,
+    await api.botOnline.post(
+      {
+        version: getVersionString({ format: "long" }),
       },
-    })
+      {
+        headers: {
+          "x-internal-api-secret": env.SCHED_SERVER_INTERNAL_API_SECRET,
+        },
+      },
+    )
   }
 }
 

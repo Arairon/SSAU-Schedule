@@ -169,14 +169,16 @@ export async function sendTimetable(
 
     if (!groupId && !user.groupId && !teacherMode) {
       await answerCallbackQueryIfPresent(ctx)?.catch(() => undefined)
-      return ctx.reply("За вами не закреплена группа, я не знаю какое расписание вам отправить :D\nПожалуйста настройте группу через /options или отправьте номер группы в чат")
+      return ctx.reply(
+        "За вами не закреплена группа, я не знаю какое расписание вам отправить :D\nПожалуйста настройте группу через /options или отправьте номер группы в чат",
+      )
     }
 
     const group = groupId
       ? (await api.group
-        .id({ id: groupId ?? user.groupId! })
-        .get()
-        .then((res) => res.data))!
+          .id({ id: groupId ?? user.groupId! })
+          .get()
+          .then((res) => res.data))!
       : null
 
     const preferences = getUserPreferences(user)
@@ -234,7 +236,9 @@ export async function sendTimetable(
       ? api.teacher.schedule.image.stream
       : api.schedule.image.stream
 
-    let timetableData: (Awaited<ReturnType<typeof api.teacher.schedule.image.get>>)["data"] | (Awaited<ReturnType<typeof api.schedule.image.get>>)["data"] = null
+    let timetableData:
+      | Awaited<ReturnType<typeof api.teacher.schedule.image.get>>["data"]
+      | Awaited<ReturnType<typeof api.schedule.image.get>>["data"] = null
     let error = ""
 
     try {
@@ -326,7 +330,8 @@ export async function sendTimetable(
     const weekInfo = timetableData.requestInfo?.week
 
     // allow force update if last update was more than 1 hour ago
-    const allowForceUpdate = weekInfo && Date.now() - weekInfo.updatedAt.getTime() > 3600_000
+    const allowForceUpdate =
+      weekInfo && Date.now() - weekInfo.updatedAt.getTime() > 3600_000
 
     const buttonsQuery =
       `schedule_button_view_` +
@@ -334,7 +339,10 @@ export async function sendTimetable(
 
     const buttonsMarkup = new InlineKeyboard()
       .text("⬅️", `${buttonsQuery}/${timetable.week - 1}`)
-      .text(allowForceUpdate ? "🔃" : "🔄", `${buttonsQuery}/${timetable.week}${allowForceUpdate ? "/force" : ""}`)
+      .text(
+        allowForceUpdate ? "🔃" : "🔄",
+        `${buttonsQuery}/${timetable.week}${allowForceUpdate ? "/force" : ""}`,
+      )
       .text("➡️", `${buttonsQuery}/${timetable.week + 1}`)
       .row()
 
@@ -362,12 +370,13 @@ export async function sendTimetable(
       else if (timetable.week === currentWeek - 1)
         weekNumberModifier = " (предыдущая)"
 
-      const nerdStats = ctx.session.nerdMode ? `\
+      const nerdStats = ctx.session.nerdMode
+        ? `\
 🔃 ${weekInfo ? formatTimeDelta(Date.now() - weekInfo.updatedAt.getTime()) : "N/A"} ago | \
-${weekInfo?.id ?? -1}${user.authCookie ? "" : "*"} | ${(teacherMode ? `t${teacherId}` : `g${weekInfo?.groupId ?? groupId}`)} | \
+${weekInfo?.id ?? -1}${user.authCookie ? "" : "*"} | ${teacherMode ? `t${teacherId}` : `g${weekInfo?.groupId ?? groupId}`} | \
 ${weekInfo ? formatTimeDelta(weekInfo.cachedUntil.getTime() - Date.now()) : "N/A"} cache
-` : ""
-
+`
+        : ""
 
       const captionLines = [
         `📆 ${timetable.week} неделя${weekNumberModifier}`,
@@ -448,7 +457,10 @@ ${weekInfo ? formatTimeDelta(weekInfo.cachedUntil.getTime() - Date.now()) : "N/A
         await sendPhoto(uploaded.fileId)
       }
     } catch (error) {
-      if (error instanceof GrammyError && error.message.includes("message is not modified")) {
+      if (
+        error instanceof GrammyError &&
+        error.message.includes("message is not modified")
+      ) {
         log.debug(`Error: message is not modified. Ignoring.`, {
           user: userId,
         })
@@ -519,9 +531,9 @@ export async function initSchedule(bot: Bot<Context>) {
       ?.at(1)
     const groupIds = group
       ? await api.ssau.findGroupOrOptions
-        .get({ query: { name: group } })
-        .then((res) => res.data)
-        .catch(() => null)
+          .get({ query: { name: group } })
+          .then((res) => res.data)
+          .catch(() => null)
       : undefined
     let groupId: number | undefined = undefined
     if (group || groupIds) {
@@ -595,12 +607,14 @@ export async function initSchedule(bot: Bot<Context>) {
       const user = await getUser(ctx, { required: true })
       if (!user) return
       if (!user.groupId) {
-        return ctx.reply("За вами не закреплена группа, я не знаю какое расписание вам отправить :D\nПожалуйста настройте группу через /options")
+        return ctx.reply(
+          "За вами не закреплена группа, я не знаю какое расписание вам отправить :D\nПожалуйста настройте группу через /options",
+        )
       }
       const now = new Date()
-      const timetable = (await api.schedule.json
+      const timetable = await api.schedule.json
         .get({ query: { userId: user.id, week: 0 } })
-        .then((res) => res?.data))
+        .then((res) => res?.data)
       if (!timetable) {
         log.error(`Failed to get timetable for today`, { user: ctx.from.id })
         return ctx.reply(`Произошла ошибка при получении расписания.`)
@@ -636,10 +650,13 @@ ${generateTextLessonList(day.lessons, { showWindows: true })}
     const user = await getUser(ctx, { required: true })
     if (!user) return
     if (!user.groupId) {
-      return ctx.reply("За вами не закреплена группа, я не знаю какое расписание вам отправить :D\nПожалуйста настройте группу через /options")
+      return ctx.reply(
+        "За вами не закреплена группа, я не знаю какое расписание вам отправить :D\nПожалуйста настройте группу через /options",
+      )
     }
     const match = ctx.match
-    if (!match || match.length < 3) return ctx.reply("Ошибка: неверный формат даты")
+    if (!match || match.length < 3)
+      return ctx.reply("Ошибка: неверный формат даты")
     const now = new Date()
     const day = Number(match[1])
     const month = Number(match[2]) || now.getMonth() + 1
@@ -654,22 +671,23 @@ ${generateTextLessonList(day.lessons, { showWindows: true })}
     })
     const week = getWeekFromDate(date, { unclamped: true })
     if (week < 1 || week > 52) {
-      return ctx.reply(`Вне учебного года пар уж точно нет :D\n(Неделя ${week})`)
+      return ctx.reply(
+        `Вне учебного года пар уж точно нет :D\n(Неделя ${week})`,
+      )
     }
     //return sendTimetable(ctx, { week })
-    const timetable = (await api.schedule.json
+    const timetable = await api.schedule.json
       .get({ query: { userId: user.id, week } })
-      .then((res) => res?.data))
+      .then((res) => res?.data)
     if (!timetable) {
-      log.error(`Failed to get timetable for week ${week}`, { user: ctx.from.id })
+      log.error(`Failed to get timetable for week ${week}`, {
+        user: ctx.from.id,
+      })
       return ctx.reply(`Произошла ошибка при получении расписания.`)
     }
     const daySchedule = timetable.days.at(date.getDay() - 1)
     const args = ctx.message.text!.split(" ").slice(1)
-    if (
-      args.includes("admin") &&
-      ctx.from.id === env.SCHED_BOT_ADMIN_TGID
-    ) {
+    if (args.includes("admin") && ctx.from.id === env.SCHED_BOT_ADMIN_TGID) {
       let msg = JSON.stringify(daySchedule, undefined, 2)
       while (msg.length > 1000) {
         await ctx.reply(msg.slice(0, 1000), {
@@ -705,12 +723,14 @@ ${generateTextLessonList(daySchedule.lessons, { showWindows: true })}
     const user = await getUser(ctx, { required: true })
     if (!user) return
     if (!user.groupId) {
-      return ctx.reply("За вами не закреплена группа, я не знаю какое расписание вам отправить :D\nПожалуйста настройте группу через /options")
+      return ctx.reply(
+        "За вами не закреплена группа, я не знаю какое расписание вам отправить :D\nПожалуйста настройте группу через /options",
+      )
     }
     const now = new Date()
-    const timetable = (await api.schedule.json
+    const timetable = await api.schedule.json
       .get({ query: { userId: user.id, week: 0 } })
-      .then((res) => res?.data))
+      .then((res) => res?.data)
     if (!timetable) {
       log.error(`Failed to get timetable for now`, { user: ctx.from.id })
       return ctx.reply(`Произошла ошибка при получении расписания.`)
@@ -738,7 +758,9 @@ ${generateTextLesson(lesson)}
     const user = await getUser(ctx, { required: true })
     if (!user) return
     if (!user.groupId) {
-      return ctx.reply("За вами не закреплена группа, я не знаю какое расписание вам отправить :D\nПожалуйста настройте группу через /options")
+      return ctx.reply(
+        "За вами не закреплена группа, я не знаю какое расписание вам отправить :D\nПожалуйста настройте группу через /options",
+      )
     }
 
     // Exams and Consultations

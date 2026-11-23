@@ -53,7 +53,7 @@ type TimetableWithImageResponse = {
     data: string
     timetableHash: string
     stylemap: string
-  },
+  }
   requestInfo: {
     week: {
       number: number
@@ -66,14 +66,13 @@ type TimetableWithImageResponse = {
       owner: number
       cachedUntil: Date
       db_updatedAt: Date
-    },
+    }
     imageFromCache: boolean
   }
 }
 
 type ImageGenerator = AsyncGenerator<
-  | Parameters<scheduleImageRequestUpdateCallback>[0]
-  | TimetableWithImageResponse
+  Parameters<scheduleImageRequestUpdateCallback>[0] | TimetableWithImageResponse
 >
 
 async function* streamedScheduleResponse(ctx: {
@@ -127,15 +126,12 @@ export const app = new Elysia()
       })
       if (!user) return status(404, "User not found")
 
-      const { timetable, image, requestInfo } = await schedule.getTimetableWithImage(
-        user,
-        query.week,
-        query,
-      )
+      const { timetable, image, requestInfo } =
+        await schedule.getTimetableWithImage(user, query.week, query)
       return {
         timetable,
         image: Object.assign(image, { data: image.data.toString("base64") }),
-        requestInfo
+        requestInfo,
       } as TimetableWithImageResponse
     },
     {
@@ -170,7 +166,7 @@ export const app = new Elysia()
           image: Object.assign(result.image, {
             data: result.image.data.toString("base64"),
           }),
-          requestInfo: result.requestInfo
+          requestInfo: result.requestInfo,
         }),
       ) as ImageGenerator
     },
@@ -286,22 +282,27 @@ export const app = new Elysia()
       }),
     },
   )
-  .get("/example", async ({ query }) => {
-    const { stylemap } = query
+  .get(
+    "/example",
+    async ({ query }) => {
+      const { stylemap } = query
 
-    const image = await getExampleTimetableImage(stylemap)
-    return image as { // unnecessary type assertion, calms down Elysia's type inference
-      timetable: DrawableTimetable,
-      image: {
-        id: number
-        tgId: string | null
-        data: string // base64
-        timetableHash: string
-        stylemap: string
+      const image = await getExampleTimetableImage(stylemap)
+      return image as {
+        // unnecessary type assertion, calms down Elysia's type inference
+        timetable: DrawableTimetable
+        image: {
+          id: number
+          tgId: string | null
+          data: string // base64
+          timetableHash: string
+          stylemap: string
+        }
       }
-    }
-  }, {
-    query: z.object({
-      stylemap: z.string().default("default"),
-    })
-  })
+    },
+    {
+      query: z.object({
+        stylemap: z.string().default("default"),
+      }),
+    },
+  )

@@ -140,8 +140,10 @@ export async function dailyUpdate() {
   const today = new Date(Date.now() + 42200_000) // add half a day to ensure 'today' and not 'tonight'
   today.setHours(7, 0) // 7 AM in Europe/Samara
   // const year = getCurrentYearId();
-  const rawWeekNumber = getWeekFromDate(now, { unclamped: true }) + (now.getDay() === 0 ? 1 : 0) // sunday is considered next week
-  const shouldScheduleDailyNotifications = rawWeekNumber >= 1 && rawWeekNumber <= 52
+  const rawWeekNumber =
+    getWeekFromDate(now, { unclamped: true }) + (now.getDay() === 0 ? 1 : 0) // sunday is considered next week
+  const shouldScheduleDailyNotifications =
+    rawWeekNumber >= 1 && rawWeekNumber <= 52
   const weekNumber = Math.min(Math.max(rawWeekNumber, 1), 52) // clamp to 1-52
   await db.week.updateMany({ data: { cachedUntil: now } }) // Invalidate week timetable caches to avoid confusion
   const users = await db.user.findMany({
@@ -157,7 +159,7 @@ export async function dailyUpdate() {
       userCount: users.length,
       weekNumber,
     },
-    objectPretty: true
+    objectPretty: true,
   })
 
   const newLessons: TimetableLesson[] = []
@@ -181,8 +183,8 @@ export async function dailyUpdate() {
             tgId: user.tgId,
             isAuthed: !!user.authCookie,
             groupId: user.groupId,
-          }
-        }
+          },
+        },
       })
       const userUpdateStart = Date.now()
 
@@ -216,7 +218,6 @@ export async function dailyUpdate() {
           // continue;
         }
       }
-
 
       // Update current and next weeks
       const currentWeek = await schedule.getTimetableWithImage(
@@ -263,23 +264,25 @@ export async function dailyUpdate() {
         // DailyUpd bumps week number to 1 even if it's 0, which will cause double notifications on the first week of the year.
         await scheduleDailyNotificationsForUser(user, weekNumber)
       } else {
-        log.debug(`Skipping daily notifications because week number is actually ${rawWeekNumber} and not ${weekNumber}`, { user: user.id, tag: "dUpd" })
+        log.debug(
+          `Skipping daily notifications because week number is actually ${rawWeekNumber} and not ${weekNumber}`,
+          { user: user.id, tag: "dUpd" },
+        )
       }
 
-      log.debug(`Finished daily update for user ${user.tgId}. Took ${formatBigInt(Date.now() - userUpdateStart)}ms`, {
-        user: user.id,
-      })
-
-      if (isAuthed)
-        await sleep(3000) // To prevent any fun stuff on ssau's end
-    } catch (e) {
-      log.error(
-        `Failed to run daily update for user #${user.id}:`,
+      log.debug(
+        `Finished daily update for user ${user.tgId}. Took ${formatBigInt(Date.now() - userUpdateStart)}ms`,
         {
-          user: "dailyUpdate",
-          object: e as Error,
+          user: user.id,
         },
       )
+
+      if (isAuthed) await sleep(3000) // To prevent any fun stuff on ssau's end
+    } catch (e) {
+      log.error(`Failed to run daily update for user #${user.id}:`, {
+        user: "dailyUpdate",
+        object: e as Error,
+      })
     }
   }
 
@@ -356,15 +359,15 @@ export async function scheduleDailyNotificationsForUser(
     loggingTag: "dNf",
   })
   timetable.days.map(
-    (d) => (d.lessons = d.lessons.filter((i) => {
-      if (i.customized?.hidden) return false
-      if (i.type === LessonType.Military) {
-        if (!preferences.showMilitary) return false
-        if (i.dayTimeSlot !== 1) return false // ignore non-first military lessons, since they are just fillers
-      }
-      return true
-    }
-    )),
+    (d) =>
+      (d.lessons = d.lessons.filter((i) => {
+        if (i.customized?.hidden) return false
+        if (i.type === LessonType.Military) {
+          if (!preferences.showMilitary) return false
+          if (i.dayTimeSlot !== 1) return false // ignore non-first military lessons, since they are just fillers
+        }
+        return true
+      })),
   )
   const day = timetable.days[today.getDay() - 1]
 
@@ -596,7 +599,9 @@ export async function uploadWeekImagesWithoutTgId() {
   let lastProcessedId = 0
   let totalImageMs = 0
 
-  log.info(`Starting uploadWeekImagesWithoutTgId`, { user: "uploadWeekImagesWithoutTgId" })
+  log.info(`Starting uploadWeekImagesWithoutTgId`, {
+    user: "uploadWeekImagesWithoutTgId",
+  })
 
   while (true) {
     const weekImages = await db.weekImage.findMany({

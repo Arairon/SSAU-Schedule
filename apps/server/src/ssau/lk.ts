@@ -3,7 +3,11 @@ import axios, { type AxiosError } from "axios"
 import { type User } from "@/server/generated/prisma/client"
 import { creds } from "@/server/ssau/credentials"
 import { db } from "@/server/db"
-import { UserDetailsSchema, type UserDetailsType, UserGroupsSchema } from "@/server/ssau/schemas/lk"
+import {
+  UserDetailsSchema,
+  type UserDetailsType,
+  UserGroupsSchema,
+} from "@/server/ssau/schemas/lk"
 import log from "@/server/logger"
 import { type ReturnObj } from "@ssau-schedule/shared/utils"
 import { ensureGroupExists } from "../lib/misc"
@@ -174,11 +178,14 @@ async function getTokenUsingCredentials(
   if (resp.status === 200 || resp.status === 303) {
     // OK is now both valid and invalid username/password. Yes. This makes a LOT of sense
     if (typeof resp.data !== "string") {
-      log.error(`Invalid response at ssau auth`, { user: username, object: resp.data })
+      log.error(`Invalid response at ssau auth`, {
+        user: username,
+        object: resp.data,
+      })
       return {
         ok: false,
         error: "invlaid_response",
-        message: "SSAU responded weirdly. Please file a /bug report"
+        message: "SSAU responded weirdly. Please file a /bug report",
       }
     }
     if (resp.data.includes("Неверный логин")) {
@@ -208,7 +215,10 @@ async function getTokenUsingCredentials(
     return { ok: true, data: cookie }
   } else if (resp.status === 404 || resp.status === 409) {
     // Invalid Next-Action
-    if (resp.data === "Server action not found." || resp.data === "Server Action unavailable.") {
+    if (
+      resp.data === "Server action not found." ||
+      resp.data === "Server Action unavailable."
+    ) {
       log.warn(`Failed to login: Invalid Next-Action. Response: ${resp.data}`)
 
       if (opts?.noRetry) {
@@ -263,7 +273,6 @@ async function updateSsauNextAction() {
   log.info(`Updated SSAU Next-Action: ${nextAction}`, { tag: "init" })
 }
 
-
 async function relog(user: User) {
   log.debug("Relogging user", { user: user.id })
   if (!user.username || !user.password)
@@ -273,7 +282,8 @@ async function relog(user: User) {
       message: "User does not have credentials saved",
     }
   const loginRes = await login(user)
-  if (!loginRes.ok) log.warn("Failed to relog user", { user: user.id, object: loginRes })
+  if (!loginRes.ok)
+    log.warn("Failed to relog user", { user: user.id, object: loginRes })
   else log.debug(`Relogged user`, { user: user.id })
   return loginRes
 }
@@ -392,23 +402,23 @@ async function checkAuth(user: User) {
   log.debug("Checking auth...", { user: user.id })
   let resp
   try {
-    resp = await axios.head("https://lk.ssau.ru/api/proxy/current-user-details", {
-      withCredentials: true,
-      headers: {
-        Cookie: user.authCookie,
-      },
-      maxRedirects: 0,
-      timeout: 15_000,
-      validateStatus: (s) => s === 200 || s === 401,
-    })
-  } catch (e) {
-    log.warn(
-      "Failed to check auth. Invalid response.",
+    resp = await axios.head(
+      "https://lk.ssau.ru/api/proxy/current-user-details",
       {
-        user: user.id,
-        object: e as object,
+        withCredentials: true,
+        headers: {
+          Cookie: user.authCookie,
+        },
+        maxRedirects: 0,
+        timeout: 15_000,
+        validateStatus: (s) => s === 200 || s === 401,
       },
     )
+  } catch (e) {
+    log.warn("Failed to check auth. Invalid response.", {
+      user: user.id,
+      object: e as object,
+    })
     return {
       ok: false,
       error: "invalid auth",
@@ -437,7 +447,8 @@ async function checkAuth(user: User) {
   return {
     ok: false,
     error: "invalid cookie",
-    message: "lk.ssau.ru API refused the cookie. It may have expired or been revoked.",
+    message:
+      "lk.ssau.ru API refused the cookie. It may have expired or been revoked.",
   }
 }
 
@@ -484,7 +495,11 @@ async function getUserDetails(user: User): Promise<ReturnObj<UserDetailsType>> {
       message: "Failed to get access to lk.ssau.ru",
     }
   }
-  const { error: detailsError, data: details, success: detailsOk } = UserDetailsSchema.safeParse(userDetails.data)
+  const {
+    error: detailsError,
+    data: details,
+    success: detailsOk,
+  } = UserDetailsSchema.safeParse(userDetails.data)
   if (!detailsOk) {
     log.warn(`Failed to parse user details from lk.ssau.ru`, {
       user: user.id,
@@ -528,7 +543,11 @@ async function updateUserInfo(
       },
     },
   )
-  const { success: groupsOk, data: groups, error: groupsError } = UserGroupsSchema.safeParse(userGroups.data)
+  const {
+    success: groupsOk,
+    data: groups,
+    error: groupsError,
+  } = UserGroupsSchema.safeParse(userGroups.data)
   if (!groupsOk) {
     log.warn(`Failed to parse user groups from lk.ssau.ru`, {
       user: user.id,

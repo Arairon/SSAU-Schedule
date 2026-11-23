@@ -11,15 +11,15 @@ type LoginConversationOptions = {
   msg?: {
     chat: {
       id: number
-    },
-    message_id: number,
+    }
+    message_id: number
   }
 }
 
 export async function loginConversation(
   conversation: Conversation,
   ctx: GrammyContext,
-  opts: LoginConversationOptions | null = null
+  opts: LoginConversationOptions | null = null,
 ) {
   const userId = ctx.from?.id
   if (!userId) {
@@ -44,44 +44,63 @@ export async function loginConversation(
     log.debug("Running login conversation", { user: userId })
   })
 
-  const msg = opts?.msg ?? (await ctx.reply("Вход в личный кабинет\nВведите логин:"))
+  const msg =
+    opts?.msg ?? (await ctx.reply("Вход в личный кабинет\nВведите логин:"))
 
   // User input
 
-  const username = await promptForText(conversation, ctx, msg, opts?.msg ? "Вход в личный кабинет\nВведите логин:" : null, { retryUntilCaught: true })
+  const username = await promptForText(
+    conversation,
+    ctx,
+    msg,
+    opts?.msg ? "Вход в личный кабинет\nВведите логин:" : null,
+    { retryUntilCaught: true },
+  )
   if (!username) {
-    await ctx.api.editMessageText(
-      msg.chat.id,
-      msg.message_id,
-      `Вход в личный кабинет отменён`,
-    ).catch()
+    await ctx.api
+      .editMessageText(
+        msg.chat.id,
+        msg.message_id,
+        `Вход в личный кабинет отменён`,
+      )
+      .catch()
     return { ok: false, cancelled: true }
   }
 
-  const password = await promptForText(conversation, ctx, msg, `\
+  const password = await promptForText(
+    conversation,
+    ctx,
+    msg,
+    `\
 Вход в личный кабинет
 Логин: ${username}
-Введите пароль:`, { muffleLog: true, retryUntilCaught: true })
+Введите пароль:`,
+    { muffleLog: true, retryUntilCaught: true },
+  )
 
   if (!password) {
-    await ctx.api.editMessageText(
-      msg.chat.id,
-      msg.message_id,
-      `Вход в личный кабинет отменён`,
-    ).catch()
+    await ctx.api
+      .editMessageText(
+        msg.chat.id,
+        msg.message_id,
+        `Вход в личный кабинет отменён`,
+      )
+      .catch()
     return { ok: false, cancelled: true }
   }
 
-  await ctx.api.editMessageText(
-    msg.chat.id,
-    msg.message_id,
-    `
+  await ctx.api
+    .editMessageText(
+      msg.chat.id,
+      msg.message_id,
+      `
 Вход в личный кабинет
 Логин: ${username}
 Пароль: \*\*\*\*\*\*\*\*
 Пробуем войти...
     `,
-  ).catch()
+    )
+    .catch()
   let loginRes = await conversation.external(() =>
     api.user
       .id({ id: user.id })
@@ -115,19 +134,26 @@ export async function loginConversation(
     await conversation.external(() => {
       log.warn(`Login failed: ${loginRes?.error}`, { user: userId })
     })
-    const password = await promptForText(conversation, ctx, msg, `\
+    const password = await promptForText(
+      conversation,
+      ctx,
+      msg,
+      `\
 Вход в личный кабинет
 Логин: ${username}
 Пароль: \*\*\*\*\*\*\*\*
 Ошибка входа: "${loginRes?.error}"
 Можете попробовать ввести пароль ещё раз или отменить вход через /cancel`,
-      { muffleLog: true, retryUntilCaught: true })
+      { muffleLog: true, retryUntilCaught: true },
+    )
     if (!password) {
-      await ctx.api.editMessageText(
-        msg.chat.id,
-        msg.message_id,
-        `Вход в личный кабинет отменён`,
-      ).catch()
+      await ctx.api
+        .editMessageText(
+          msg.chat.id,
+          msg.message_id,
+          `Вход в личный кабинет отменён`,
+        )
+        .catch()
       return { ok: false, cancelled: true }
     }
     await ctx.api
@@ -185,15 +211,17 @@ export async function loginConversation(
       {
         otherwise: async (ctx) => {
           log.debug("Logged in without saving", { user: userId })
-          await ctx.api.editMessageText(
-            msg.chat.id,
-            msg.message_id,
-            `
+          await ctx.api
+            .editMessageText(
+              msg.chat.id,
+              msg.message_id,
+              `
 Вход в личный кабинет
 Логин: ${username}
 Пароль: \*\*\*\*\*\*\*\*
 Вход успешен! ${user.fullname ? `Вы вошли как '${getPersonShortname(user.fullname)}'` : ``}`,
-          ).catch() // Ignore "message is not modified" error
+            )
+            .catch() // Ignore "message is not modified" error
         },
       },
     )
@@ -206,16 +234,18 @@ export async function loginConversation(
           .then(() => null),
       )
       log.debug("Login successful, credentials saved", { user: userId })
-      await ctx.api.editMessageText(
-        msg.chat.id,
-        msg.message_id,
-        `
+      await ctx.api
+        .editMessageText(
+          msg.chat.id,
+          msg.message_id,
+          `
 Вход в личный кабинет
 Логин: ${username}
 Пароль: \*\*\*\*\*\*\*\*
 Вход успешен! ${user.fullname ? `Вы вошли как '${getPersonShortname(user.fullname)}'` : ``}
 Данные для входа сохранены`,
-      ).catch() // Ignore "message is not modified" error
+        )
+        .catch() // Ignore "message is not modified" error
     } else {
       log.debug("Login successful, credentials not saved", { user: userId })
     }
@@ -227,5 +257,9 @@ export async function loginConversation(
 }
 
 export async function initLogin(bot: Bot<Context>) {
-  bot.use(createConversation<Context, GrammyContext>(loginConversation, { id: "LK_LOGIN" }))
+  bot.use(
+    createConversation<Context, GrammyContext>(loginConversation, {
+      id: "LK_LOGIN",
+    }),
+  )
 }

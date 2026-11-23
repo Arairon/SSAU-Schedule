@@ -38,7 +38,7 @@ export async function scrapeLoginRequest(): Promise<ScrapedRequest | null> {
 
     try {
       await page.waitForNetworkIdle({ idleTime: 100, timeout: 1000 })
-    } catch { }
+    } catch {}
     return result
   } finally {
     await page.close()

@@ -333,7 +333,6 @@ export function flattenTimetable<T extends DrawableLesson>(timetable: {
   )
 }
 
-
 function normalizeDrawableLesson(lesson: DrawableLesson): DrawableLesson {
   return {
     dayTimeSlot: lesson.dayTimeSlot,
@@ -420,11 +419,11 @@ export function getTimetablesDiff(
     conferenceUrl: lesson.conferenceUrl,
     customized: lesson.customized
       ? {
-        hidden: lesson.customized.hidden,
-        disabled: lesson.customized.disabled,
-        comment: lesson.customized.comment,
-        customizedBy: lesson.customized.customizedBy,
-      }
+          hidden: lesson.customized.hidden,
+          disabled: lesson.customized.disabled,
+          comment: lesson.customized.comment,
+          customizedBy: lesson.customized.customizedBy,
+        }
       : null,
   })
 

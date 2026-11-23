@@ -88,7 +88,11 @@ async function groupChangeConversation(
   )
 
   while (true) {
-    const update = await wait({ conversation, catchText: true, catchCallback: true })
+    const update = await wait({
+      conversation,
+      catchText: true,
+      catchCallback: true,
+    })
     if (!update) continue
 
     const { data, text, ctx: updCtx } = update
@@ -98,15 +102,17 @@ async function groupChangeConversation(
       if (data) {
         await updCtx.answerCallbackQuery().catch()
       }
-      return ctx.api.editMessageText(
-        msg.chat.id,
-        msg.message_id,
-        "Смена группы отменена\nВернуться в меню: /options",
-      ).then(() => {
-        setTimeout(() => {
-          void bot.api.deleteMessage(msg.chat.id, msg.message_id).catch()
-        }, 5_000)
-      })
+      return ctx.api
+        .editMessageText(
+          msg.chat.id,
+          msg.message_id,
+          "Смена группы отменена\nВернуться в меню: /options",
+        )
+        .then(() => {
+          setTimeout(() => {
+            void bot.api.deleteMessage(msg.chat.id, msg.message_id).catch()
+          }, 5_000)
+        })
     }
 
     if (data === GROUP_CHANGE_FROM_LK) {
@@ -188,16 +194,23 @@ async function groupChangeConversation(
         continue
       }
 
-      return ctx.api.editMessageText(
-        msg.chat.id,
-        msg.message_id,
-        `Группа успешно изменена на '${lkResult.updatedUser.group?.name ?? "Неизвестно"}'`,
-        { reply_markup: new InlineKeyboard().text("Вернуться в меню", "open_options") },
-      ).then(() => {
-        setTimeout(() => {
-          void bot.api.deleteMessage(msg.chat.id, msg.message_id).catch()
-        }, 5_000)
-      })
+      return ctx.api
+        .editMessageText(
+          msg.chat.id,
+          msg.message_id,
+          `Группа успешно изменена на '${lkResult.updatedUser.group?.name ?? "Неизвестно"}'`,
+          {
+            reply_markup: new InlineKeyboard().text(
+              "Вернуться в меню",
+              "open_options",
+            ),
+          },
+        )
+        .then(() => {
+          setTimeout(() => {
+            void bot.api.deleteMessage(msg.chat.id, msg.message_id).catch()
+          }, 5_000)
+        })
     }
 
     if (data?.startsWith(GROUP_CHANGE_SELECT_PREFIX)) {
@@ -227,16 +240,23 @@ async function groupChangeConversation(
       const updatedUser = await conversation.external(() =>
         changeUserGroupById(user.id, selectedGroup.id),
       )
-      return ctx.api.editMessageText(
-        msg.chat.id,
-        msg.message_id,
-        `Группа успешно изменена на '${updatedUser.group?.name ?? selectedGroup.name}'`,
-        { reply_markup: new InlineKeyboard().text("Вернуться в меню", "open_options") },
-      ).then(() => {
-        setTimeout(() => {
-          void bot.api.deleteMessage(msg.chat.id, msg.message_id).catch()
-        }, 5_000)
-      })
+      return ctx.api
+        .editMessageText(
+          msg.chat.id,
+          msg.message_id,
+          `Группа успешно изменена на '${updatedUser.group?.name ?? selectedGroup.name}'`,
+          {
+            reply_markup: new InlineKeyboard().text(
+              "Вернуться в меню",
+              "open_options",
+            ),
+          },
+        )
+        .then(() => {
+          setTimeout(() => {
+            void bot.api.deleteMessage(msg.chat.id, msg.message_id).catch()
+          }, 5_000)
+        })
     }
 
     if (!text) {
@@ -283,16 +303,23 @@ async function groupChangeConversation(
       const updatedUser = await conversation.external(() =>
         changeUserGroupById(user.id, groups[0].id),
       )
-      return ctx.api.editMessageText(
-        msg.chat.id,
-        msg.message_id,
-        `Группа успешно изменена на '${updatedUser.group?.name ?? groups[0].name}'`,
-        { reply_markup: new InlineKeyboard().text("Вернуться в меню", "open_options") },
-      ).then(() => {
-        setTimeout(() => {
-          void bot.api.deleteMessage(msg.chat.id, msg.message_id).catch()
-        }, 5_000)
-      })
+      return ctx.api
+        .editMessageText(
+          msg.chat.id,
+          msg.message_id,
+          `Группа успешно изменена на '${updatedUser.group?.name ?? groups[0].name}'`,
+          {
+            reply_markup: new InlineKeyboard().text(
+              "Вернуться в меню",
+              "open_options",
+            ),
+          },
+        )
+        .then(() => {
+          setTimeout(() => {
+            void bot.api.deleteMessage(msg.chat.id, msg.message_id).catch()
+          }, 5_000)
+        })
     }
 
     selectableGroups = groups.slice(0, 9).map((group) => ({

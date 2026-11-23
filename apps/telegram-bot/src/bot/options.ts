@@ -802,13 +802,17 @@ export async function initOptions(bot: Bot<Context>) {
     await ctx.deleteMessage()
     const images = []
     for (const key of Object.keys(stylemaps)) {
-      const res = await api.schedule.example.get({
-        query: {
-          stylemap: key,
-        },
-      }).then((res) => res?.data)
+      const res = await api.schedule.example
+        .get({
+          query: {
+            stylemap: key,
+          },
+        })
+        .then((res) => res?.data)
       if (!res) {
-        log.warn(`Failed to get example for stylemap ${key}`, { user: ctx.from.id })
+        log.warn(`Failed to get example for stylemap ${key}`, {
+          user: ctx.from.id,
+        })
         continue
       }
       const image = res.image
@@ -832,7 +836,9 @@ export async function initOptions(bot: Bot<Context>) {
 
     const caption = `\
 Примеры тем:
-${Object.values(stylemaps).map(i => i.description).join("\n")}\
+${Object.values(stylemaps)
+  .map((i) => i.description)
+  .join("\n")}\
 `
     return ctx.replyWithMediaGroup(
       images.map((img, index) => ({
@@ -843,16 +849,24 @@ ${Object.values(stylemaps).map(i => i.description).join("\n")}\
     )
   })
 
-  commands.command("nerdmode", "Включить/выключить режим для гиков", async (ctx) => {
-    if (!ctx.from || !ctx.message) return
-    await ctx.deleteMessage()
-    ctx.session.nerdMode = !ctx.session.nerdMode
-    return ctx.reply(`Режим для гиков ${ctx.session.nerdMode ? "включён" : "выключен"}`).then(msg => {
-      setTimeout(() => {
-        void ctx.api.deleteMessage(ctx.chat.id, msg.message_id).catch()
-      }, 5000)
-    })
-  })
+  commands.command(
+    "nerdmode",
+    "Включить/выключить режим для гиков",
+    async (ctx) => {
+      if (!ctx.from || !ctx.message) return
+      await ctx.deleteMessage()
+      ctx.session.nerdMode = !ctx.session.nerdMode
+      return ctx
+        .reply(
+          `Режим для гиков ${ctx.session.nerdMode ? "включён" : "выключен"}`,
+        )
+        .then((msg) => {
+          setTimeout(() => {
+            void ctx.api.deleteMessage(ctx.chat.id, msg.message_id).catch()
+          }, 5000)
+        })
+    },
+  )
 
   bot.use(commands)
   return commands

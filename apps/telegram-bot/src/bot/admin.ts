@@ -264,7 +264,8 @@ export async function initAdmin(bot: Bot<Context>) {
     if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return
 
     const argument = ctx.message.text.split(/\s+/, 2)[1]?.trim()
-    if (!argument) return ctx.reply("Использование: /whois [id] или /whois #[id]")
+    if (!argument)
+      return ctx.reply("Использование: /whois [id] или /whois #[id]")
 
     const isDatabaseId = argument.startsWith("#")
     const id = isDatabaseId ? argument.slice(1) : argument
@@ -323,10 +324,11 @@ export async function initAdmin(bot: Bot<Context>) {
       return ctx.reply(`\
 Вы: ${user.fullname ?? "Неизвестный Пользователь"}
 Ваша группа: ${user.group?.name ?? "Отсутствует"} ${user.subgroup ? `(Подгруппа: ${user.subgroup})` : ""}
-${user.authCookie
-          ? `Сессия в ЛК активна ${user.username && user.password ? "(Данные для входа сохранены)" : ""}`
-          : `Вы не вошли в ЛК`
-        }
+${
+  user.authCookie
+    ? `Сессия в ЛК активна ${user.username && user.password ? "(Данные для входа сохранены)" : ""}`
+    : `Вы не вошли в ЛК`
+}
 `)
       // Уведомлений в очереди: ${notificationsCount}${notificationsCount ? `\n  - ${notifications.map((i) => `${i.source}: ${i._count._all}`).join("\n  - ")}` : ""}
     },
@@ -334,10 +336,16 @@ ${user.authCookie
 
   commands.command("version", "Returns bot version info", async (ctx) => {
     if (!ctx.from || !ctx.message) return
-    const serverVersionInfo = await api.version.get({
-      headers: { "x-internal-api-secret": env.SCHED_SERVER_INTERNAL_API_SECRET },
-    }).then((res) => res.data)
-    const serverVersion = serverVersionInfo ? getVersionString({ format: "long", versionInfo: serverVersionInfo }) : "[Ошибка получения версии сервера]"
+    const serverVersionInfo = await api.version
+      .get({
+        headers: {
+          "x-internal-api-secret": env.SCHED_SERVER_INTERNAL_API_SECRET,
+        },
+      })
+      .then((res) => res.data)
+    const serverVersion = serverVersionInfo
+      ? getVersionString({ format: "long", versionInfo: serverVersionInfo })
+      : "[Ошибка получения версии сервера]"
     const botVersion = getVersionString({ format: "long" })
 
     return ctx.reply(`\
@@ -346,8 +354,6 @@ ${botVersion}
 Версия сервера:
 ${serverVersion}
 `)
-
-
   })
 
   bot.use(commands)

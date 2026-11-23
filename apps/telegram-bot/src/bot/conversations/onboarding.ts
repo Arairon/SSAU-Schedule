@@ -76,10 +76,11 @@ async function askMode(
     `\
 Выберите режим:
 • С входом в ЛК (с поддержкой ИОТов)
-${proxyUserExists
-      ? "• Без входа (анонимно)"
-      : "\nАнонимный вход недоступен (нет пользователей, разрешивших использовать их аккаунт для прокси-запросов)"
-    }
+${
+  proxyUserExists
+    ? "• Без входа (анонимно)"
+    : "\nАнонимный вход недоступен (нет пользователей, разрешивших использовать их аккаунт для прокси-запросов)"
+}
 
 Для отмены: /cancel`,
     {
@@ -88,13 +89,19 @@ ${proxyUserExists
   )
 
   while (true) {
-    const update = await wait({ conversation, catchText: true, catchCallback: true })
+    const update = await wait({
+      conversation,
+      catchText: true,
+      catchCallback: true,
+    })
     if (update?.text === "/cancel") return null
     if (!update?.data) continue
     const data = update.data
 
     if (!data.startsWith(ONBOARD_PREFIX)) {
-      await update.ctx.answerCallbackQuery("Действие недоступно во время стартового диалога").catch()
+      await update.ctx
+        .answerCallbackQuery("Действие недоступно во время стартового диалога")
+        .catch()
       continue
     }
 
@@ -105,7 +112,6 @@ ${proxyUserExists
     if (data === ONBOARD_MODE_UNAUTHED) return "unauthed"
   }
 }
-
 
 async function askAuthedGroupMode(
   conversation: Conversation,
@@ -128,16 +134,21 @@ async function askAuthedGroupMode(
   )
 
   while (true) {
-    const update = await wait({ conversation, catchText: true, catchCallback: true })
+    const update = await wait({
+      conversation,
+      catchText: true,
+      catchCallback: true,
+    })
     if (!update) continue
-    if (update.text === "/cancel")
-      return null
+    if (update.text === "/cancel") return null
 
     const data = update.data
     if (!data) continue
 
     if (!data.startsWith(ONBOARD_PREFIX)) {
-      await update.ctx.answerCallbackQuery("Действие недоступно во время стартового диалога").catch()
+      await update.ctx
+        .answerCallbackQuery("Действие недоступно во время стартового диалога")
+        .catch()
       continue
     }
     await update.ctx.answerCallbackQuery().catch()
@@ -177,7 +188,11 @@ async function chooseGroupManually(
   )
 
   while (true) {
-    const update = await wait({ conversation, catchText: true, catchCallback: true })
+    const update = await wait({
+      conversation,
+      catchText: true,
+      catchCallback: true,
+    })
     if (!update) continue
     const { text, data } = update
 
@@ -187,7 +202,9 @@ async function chooseGroupManually(
     }
 
     if (data && !data.startsWith(ONBOARD_PREFIX)) {
-      await update.ctx.answerCallbackQuery("Действие недоступно во время стартового диалога").catch()
+      await update.ctx
+        .answerCallbackQuery("Действие недоступно во время стартового диалога")
+        .catch()
       continue
     }
 
@@ -290,15 +307,20 @@ async function askTheme(
   )
 
   while (true) {
-    const update = await wait({ conversation, catchText: true, catchCallback: true })
+    const update = await wait({
+      conversation,
+      catchText: true,
+      catchCallback: true,
+    })
     if (!update) continue
-    if (update.text === "/cancel")
-      return null
+    if (update.text === "/cancel") return null
 
     const data = update.data
     if (!data) continue
     if (!data.startsWith(ONBOARD_PREFIX)) {
-      await update.ctx.answerCallbackQuery("Действие недоступно во время стартового диалога").catch()
+      await update.ctx
+        .answerCallbackQuery("Действие недоступно во время стартового диалога")
+        .catch()
       continue
     }
     await update.ctx.answerCallbackQuery().catch()
@@ -332,15 +354,20 @@ async function askSubgroup(
   )
 
   while (true) {
-    const update = await wait({ conversation, catchText: true, catchCallback: true })
+    const update = await wait({
+      conversation,
+      catchText: true,
+      catchCallback: true,
+    })
     if (!update) continue
-    if (update.text === "/cancel")
-      return null
+    if (update.text === "/cancel") return null
 
     const data = update.data
     if (!data) continue
     if (!data.startsWith(ONBOARD_PREFIX)) {
-      await update.ctx.answerCallbackQuery("Действие недоступно во время стартового диалога").catch()
+      await update.ctx
+        .answerCallbackQuery("Действие недоступно во время стартового диалога")
+        .catch()
       continue
     }
     await update.ctx.answerCallbackQuery().catch()
@@ -382,15 +409,20 @@ async function askNotifications(
   )
 
   while (true) {
-    const update = await wait({ conversation, catchText: true, catchCallback: true })
+    const update = await wait({
+      conversation,
+      catchText: true,
+      catchCallback: true,
+    })
     if (!update) continue
-    if (update.text === "/cancel")
-      return null
+    if (update.text === "/cancel") return null
 
     const data = update.data
     if (!data) continue
     if (!data.startsWith(ONBOARD_PREFIX)) {
-      await update.ctx.answerCallbackQuery("Действие недоступно во время стартового диалога").catch()
+      await update.ctx
+        .answerCallbackQuery("Действие недоступно во время стартового диалога")
+        .catch()
       continue
     }
     await update.ctx.answerCallbackQuery().catch()
@@ -425,15 +457,20 @@ async function askProxyPermission(
   )
 
   while (true) {
-    const update = await wait({ conversation, catchText: true, catchCallback: true })
+    const update = await wait({
+      conversation,
+      catchText: true,
+      catchCallback: true,
+    })
     if (!update) continue
-    if (update.text === "/cancel")
-      return null
+    if (update.text === "/cancel") return null
 
     const data = update.data
     if (!data) continue
     if (!data.startsWith(ONBOARD_PREFIX)) {
-      await update.ctx.answerCallbackQuery("Действие недоступно во время стартового диалога").catch()
+      await update.ctx
+        .answerCallbackQuery("Действие недоступно во время стартового диалога")
+        .catch()
       continue
     }
     await update.ctx.answerCallbackQuery().catch()
@@ -621,10 +658,11 @@ async function onboardingConversation(
 Группа: ${finalUser.group?.name ?? "Не выбрана"} (${subgroup || "Обе"})
 Тема: ${stylemaps[theme]?.description ?? theme}
 Уведомления: ${notificationsEnabled ? "включены" : "отключены"}
-${mode === "authed"
-      ? `Анонимный доступ: ${allowsProxy ? "разрешён (Спасибо!)" : "запрещён"}`
-      : "Если вы позже захотите войти в ЛК, используйте /login"
-    }
+${
+  mode === "authed"
+    ? `Анонимный доступ: ${allowsProxy ? "разрешён (Спасибо!)" : "запрещён"}`
+    : "Если вы позже захотите войти в ЛК, используйте /login"
+}
 
 Изменить всё можно через /options
 Получить расписание: /schedule

@@ -34,7 +34,7 @@ export async function getBrowser() {
       "--disable-gpu",
       "--disable-extensions",
       "--disable-software-rasterizer",
-    ]
+    ],
   }
 
   if (env.SCHED_SERVER_BROWSERLESS_URL) {
@@ -43,11 +43,14 @@ export async function getBrowser() {
       log.warn("Chrome launch params are overriden", {
         object: {
           old: url.searchParams.toJSON(),
-          new: launchArgs
-        }
+          new: launchArgs,
+        },
       })
     }
-    url.searchParams.append("launch", encodeURIComponent(JSON.stringify(launchArgs)))
+    url.searchParams.append(
+      "launch",
+      encodeURIComponent(JSON.stringify(launchArgs)),
+    )
     browserPromise ??= Puppeteer.connect({
       browserWSEndpoint: env.SCHED_SERVER_BROWSERLESS_URL,
       protocolTimeout: 30_000,
@@ -59,14 +62,16 @@ export async function getBrowser() {
       })
       .catch((error) => {
         resetBrowserState()
-        log.error(`Puppeteer connection failed:`, { user: "sys", object: error })
+        log.error(`Puppeteer connection failed:`, {
+          user: "sys",
+          object: error,
+        })
         throw error
       })
   } else {
     browserPromise ??= Puppeteer.launch({
       browserWSEndpoint: env.SCHED_SERVER_BROWSERLESS_URL,
-      executablePath:
-        env.SCHED_SERVER_CHROME_PATH ?? undefined,
+      executablePath: env.SCHED_SERVER_CHROME_PATH ?? undefined,
       args: launchArgs.args,
       protocolTimeout: 30_000,
     })

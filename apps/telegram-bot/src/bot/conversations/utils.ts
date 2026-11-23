@@ -17,11 +17,15 @@ export function parseUpdate(update: GrammyContext) {
       data: update.callbackQuery.data,
       ctx: update,
     }
-  } else if (update.message && "text" in update.message && update.message.text) {
+  } else if (
+    update.message &&
+    "text" in update.message &&
+    update.message.text
+  ) {
     return {
       type: "message" as const,
       text: update.message.text.trim(),
-      ctx: update
+      ctx: update,
     }
   }
   return null
@@ -32,7 +36,7 @@ export async function wait({
   catchText = false,
   catchCallback = false,
   muffleTextLog = false,
-  retryUntilCaught = false
+  retryUntilCaught = false,
 }: WaitOptions) {
   while (true) {
     const update = parseUpdate(await conversation.wait())
@@ -43,25 +47,26 @@ export async function wait({
 
     if (update.type === "callback" && catchCallback) {
       log.debug(`[c] <cb> ${update.data}`, {
-        user: update.ctx?.from?.id ?? -1
+        user: update.ctx?.from?.id ?? -1,
       })
       return update
     } else if (update.type === "message" && catchText) {
       log.debug(`[c] ${muffleTextLog ? "* hidden *" : update.text}`, {
-        user: update.ctx?.from?.id ?? -1
+        user: update.ctx?.from?.id ?? -1,
       })
       return update
     }
 
     if (retryUntilCaught) {
       if (update.type === "callback") {
-        await update.ctx.answerCallbackQuery("Действие недоступно во время диалога").catch()
+        await update.ctx
+          .answerCallbackQuery("Действие недоступно во время диалога")
+          .catch()
       }
       // else if (update.type === "message") {
       //   await update.ctx.reply("Действие недоступно во время диалога").catch()
       // }
-    }
-    else return null
+    } else return null
   }
 }
 
@@ -71,15 +76,20 @@ export async function promptForText(
   msg: { chat: { id: number }; message_id: number },
   prompt: string | null,
   opts: {
-    muffleLog?: boolean,
+    muffleLog?: boolean
     retryUntilCaught?: boolean
-  } = {}
+  } = {},
 ): Promise<string | null> {
   if (prompt)
     await ctx.api.editMessageText(msg.chat.id, msg.message_id, prompt).catch()
 
   while (true) {
-    const input = await wait({ conversation, catchText: true, muffleTextLog: opts.muffleLog, retryUntilCaught: opts.retryUntilCaught })
+    const input = await wait({
+      conversation,
+      catchText: true,
+      muffleTextLog: opts.muffleLog,
+      retryUntilCaught: opts.retryUntilCaught,
+    })
     if (!input) continue
     const { ctx, text } = input
     if (!text) continue

@@ -56,7 +56,7 @@ const app = new Elysia()
             request,
             body,
             query,
-            params
+            params,
           },
           error,
           ip: server?.requestIP(request),
@@ -129,14 +129,11 @@ async function connectionCheck(opts: { sendOnline?: boolean } = {}) {
       })
 
     if (!success) {
-      log.warn(
-        "Unable to connect to bot server",
-        {
-          tag: "init",
-          user: "Elysia",
-          object: e
-        },
-      )
+      log.warn("Unable to connect to bot server", {
+        tag: "init",
+        user: "Elysia",
+        object: e,
+      })
       await new Promise((resolve) => setTimeout(resolve, 1000))
     }
   }
@@ -145,24 +142,28 @@ async function connectionCheck(opts: { sendOnline?: boolean } = {}) {
     user: "Elysia",
   })
   if (opts.sendOnline) {
-    await botApi.serverOnline.post({
-      version: getVersionString({ format: "long" }),
-    }, {
-      headers: {
-        "x-internal-api-secret": env.SCHED_SERVER_INTERNAL_API_SECRET,
+    await botApi.serverOnline.post(
+      {
+        version: getVersionString({ format: "long" }),
       },
-    })
+      {
+        headers: {
+          "x-internal-api-secret": env.SCHED_SERVER_INTERNAL_API_SECRET,
+        },
+      },
+    )
   }
 }
 
 async function start() {
   log.info("SSAU Schedule server starting", {
-    user: "server", tag: "init",
+    user: "server",
+    tag: "init",
     object: {
       version: getVersionString(),
       buildDate: getVersionInfo().buildDate,
     },
-    objectPretty: true
+    objectPretty: true,
   })
 
   app.listen(env.SCHED_SERVER_PORT, () => {

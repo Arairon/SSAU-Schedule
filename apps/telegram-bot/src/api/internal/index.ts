@@ -28,24 +28,34 @@ export const app = new Elysia({ prefix: "/internal" }).guard(
       .get("/version", () => {
         return getVersionInfo()
       })
-      .post("/serverOnline", ({ body }) => {
-        log.info("Server has come online", { tag: "API", user: "server", object: body })
-        if (env.SCHED_BOT_ADMIN_TGID && env.NODE_ENV === "production") {
-          void bot.api.sendMessage(
-            env.SCHED_BOT_ADMIN_TGID,
-            `\
+      .post(
+        "/serverOnline",
+        ({ body }) => {
+          log.info("Server has come online", {
+            tag: "API",
+            user: "server",
+            object: body,
+          })
+          if (env.SCHED_BOT_ADMIN_TGID && env.NODE_ENV === "production") {
+            void bot.api.sendMessage(
+              env.SCHED_BOT_ADMIN_TGID,
+              `\
 Сервер запущен!
 Если вы видите это не в момент запуска, то значит сервер крашнулся :D
 Версия: ${body.version}\
 `,
-          )
-        }
-      }, {
-        body: z.object({
-          version: z.string().default("unknown"),
-        }).default({
-          version: "unknown",
-        })
-      })
+            )
+          }
+        },
+        {
+          body: z
+            .object({
+              version: z.string().default("unknown"),
+            })
+            .default({
+              version: "unknown",
+            }),
+        },
+      )
       .use(routesDispatch),
 )

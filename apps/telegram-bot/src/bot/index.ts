@@ -62,7 +62,7 @@ export async function handleError(ctx: Context, error: Error) {
   void sendErrorMessage(ctx)
   log.error(`Bot threw an error`, {
     user: ctx?.from?.id ?? ctx.chat?.id ?? "unknown",
-    object: error
+    object: error,
   })
   if (env.NODE_ENV === "development") throw error
 }
@@ -100,7 +100,7 @@ async function initBot(bot: GrammyBot<Context>) {
     }
     if (ctx.message && "text" in ctx.message) {
       log.debug(`${ctx.message.text}`, {
-        user: ctx?.from?.id ?? -1
+        user: ctx?.from?.id ?? -1,
       })
     } else if (ctx.callbackQuery) {
       log.debug(`<cb> ${ctx.callbackQuery.data}`, {
@@ -114,13 +114,10 @@ async function initBot(bot: GrammyBot<Context>) {
     bot.catch((err) => {
       const ctx = err.ctx
       const error = err.error
-      log.error(
-        `[BOT] Error: ${err.name}`,
-        {
-          user: ctx?.from?.id ?? -1,
-          object: err,
-        },
-      )
+      log.error(`[BOT] Error: ${err.name}`, {
+        user: ctx?.from?.id ?? -1,
+        object: err,
+      })
       return ctx.api.sendMessage(
         `${env.SCHED_BOT_ADMIN_TGID}`,
         `Бот словил еррор в диалоге ${ctx.chat?.id}:${ctx.from?.id}:${ctx.from?.username}: ${JSON.stringify(error)}\n${err.name}\n${err.stack ?? "Stack unavailable"}`,
@@ -139,7 +136,15 @@ async function initBot(bot: GrammyBot<Context>) {
   await initAdmin(bot)
   await initFeedback(bot)
 
-  const publicCommands = ["schedule", "options", "today", "now", "ics", "exams", "bug"]
+  const publicCommands = [
+    "schedule",
+    "options",
+    "today",
+    "now",
+    "ics",
+    "exams",
+    "bug",
+  ]
   const commands: BotCommand[] = []
   for (const commandGroup of [
     accountCommands,
@@ -184,7 +189,6 @@ async function initBot(bot: GrammyBot<Context>) {
       user: ctx.from.id,
     })
   })
-
 }
 
 export const bot = createBot()

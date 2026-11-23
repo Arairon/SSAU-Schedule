@@ -18,8 +18,7 @@ async function reset(_ctx: Context, userId: number) {
 
 async function start(ctx: Context, userId: number | bigint) {
   const user = await getUser(ctx, { required: false })
-  if (!user)
-    await api.user.new.post({ tgId: userId as unknown as bigint })
+  if (!user) await api.user.new.post({ tgId: userId as unknown as bigint })
   Object.assign(ctx.session, getDefaultSession())
   await ctx.reply(
     `\
@@ -46,7 +45,7 @@ ${env.SCHED_BOT_ADMIN_CONTACT !== "@arairon" ? `Администратор бо�
     {
       reply_markup: new InlineKeyboard().text("Начать", "start_onboarding"),
       link_preview_options: { is_disabled: true },
-      parse_mode: "HTML"
+      parse_mode: "HTML",
     },
   )
 }
@@ -107,16 +106,19 @@ ${user.authCookie ? "" : "\nУ вас слетела сессия. Пробуе�
 Если вы хотите выйти - используйте /logout
       `)
         if (!user.authCookie) {
-          api.user.id({ id: user.id }).lk.updateInfo.post(null, { query: { overrideGroup: false } }).then((res) => {
-            if (res.status === 200) {
-              ctx.reply("Сессия успешно обновлена")
-            } else {
-              ctx.reply(`\
+          api.user
+            .id({ id: user.id })
+            .lk.updateInfo.post(null, { query: { overrideGroup: false } })
+            .then((res) => {
+              if (res.status === 200) {
+                ctx.reply("Сессия успешно обновлена")
+              } else {
+                ctx.reply(`\
 При обновлении сессии произошла ошибка. Попробуйте выйти и войти через /logout и /login.
 Если ошибка продолжает повторяться - свяжитесь с ${env.SCHED_BOT_ADMIN_CONTACT}
 `)
-            }
-          })
+              }
+            })
         }
         return
       }
@@ -201,9 +203,11 @@ https://${env.SCHED_SERVER_DOMAIN}/api/v0/ics/${cal.uuid}
 Просто получить интересующее расписание можно написав номер группы или фамилию преподавателя в чат.
 Долго листать до искомой недели? Просто отправьте номер недели в чат и бот пролистает всё за вас.
 
-${!isGroupSet
-        ? `Почти все следующие пункты применимы только если вы настроили группу в /options, настоятельно рекомендую это сделать :]`
-        : "Все настройки можно изменить через /options"}
+${
+  !isGroupSet
+    ? `Почти все следующие пункты применимы только если вы настроили группу в /options, настоятельно рекомендую это сделать :]`
+    : "Все настройки можно изменить через /options"
+}
 
 Список команд:
 /login - Вход в ЛК, позволяет получать информацию о ИОТах 

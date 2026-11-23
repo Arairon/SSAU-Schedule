@@ -53,7 +53,7 @@ type TeacherTimetableWithImageResponse = {
     data: string
     timetableHash: string
     stylemap: string
-  },
+  }
   requestInfo: null
 }
 
@@ -105,7 +105,7 @@ export const app = new Elysia()
         image: Object.assign(image, {
           data: image.data.toString("base64"),
         }),
-        requestInfo: null
+        requestInfo: null,
       } as TeacherTimetableWithImageResponse
     },
     {
@@ -196,7 +196,7 @@ export const app = new Elysia()
           image: Object.assign(result.image, {
             data: result.image.data.toString("base64"),
           }),
-          requestInfo: null
+          requestInfo: null,
         }),
       ) as ImageGenerator
     },

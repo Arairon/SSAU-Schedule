@@ -247,6 +247,6 @@ export async function getTeacherWeekFromSsauRasp({
   return schedule
 }
 
-export async function getGroupWeekFromSsauRasp({ }) {
+export async function getGroupWeekFromSsauRasp({}) {
   return new Error("Not implemented")
 }
