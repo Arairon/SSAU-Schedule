@@ -145,6 +145,7 @@ async function connectionCheck(opts: { sendOnline?: boolean } = {}) {
     await botApi.serverOnline.post(
       {
         version: getVersionString({ format: "long" }),
+        host: env.SCHED_HOST_NAME
       },
       {
         headers: {
@@ -162,6 +163,7 @@ async function start() {
     object: {
       version: getVersionString(),
       buildDate: getVersionInfo().buildDate,
+      host: env.SCHED_HOST_NAME
     },
     objectPretty: true,
   })

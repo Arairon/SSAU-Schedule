@@ -6,6 +6,10 @@ configDotenv({ quiet: true })
 
 export const env = createEnv({
   server: {
+    SCHED_HOST_NAME: z
+      .string()
+      .describe("The name of the server, where the server is being run at")
+      .default(`E:${process.env.HOSTNAME}`),
     SCHED_BOT_TOKEN: z.string(), // Used for miniapp
     SCHED_SERVER_DOMAIN: z.string(),
     SCHED_BOT_ADMIN_TGID: z.coerce.number().int().default(0),

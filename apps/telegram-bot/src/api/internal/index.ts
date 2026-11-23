@@ -42,7 +42,8 @@ export const app = new Elysia({ prefix: "/internal" }).guard(
               `\
 Сервер запущен!
 Если вы видите это не в момент запуска, то значит сервер крашнулся :D
-Версия: ${body.version}\
+Версия: ${body.version}
+Хост: ${body.host}
 `,
             )
           }
@@ -51,9 +52,11 @@ export const app = new Elysia({ prefix: "/internal" }).guard(
           body: z
             .object({
               version: z.string().default("unknown"),
+              host: z.string().default("unknown")
             })
             .default({
               version: "unknown",
+              host: "unknown"
             }),
         },
       )

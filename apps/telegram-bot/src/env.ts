@@ -6,7 +6,12 @@ configDotenv({ quiet: true })
 
 export const env = createEnv({
   server: {
-    SCHED_BOT_TOKEN: z.string(),
+    SCHED_HOST_NAME: z
+      .string()
+      .describe("The name of the server, where the bot is being run at")
+      .default(`E:${process.env.HOSTNAME}`),
+
+    SCHED_BOT_TOKEN: z.string().describe("Telegram bot token"),
 
     SCHED_BOT_DOMAIN: z
       .string()

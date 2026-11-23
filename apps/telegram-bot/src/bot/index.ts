@@ -84,7 +84,8 @@ async function initBot(bot: GrammyBot<Context>) {
           `\
 Бот запущен!
 Если вы видите это не в момент запуска, то значит сервер крашнулся :D
-Версия: ${getVersionString({ format: "long" })}\
+Версия: ${getVersionString({ format: "long" })}
+Хост: ${env.SCHED_HOST_NAME}
           `,
         )
       } catch {
