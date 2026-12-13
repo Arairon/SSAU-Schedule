@@ -26,7 +26,10 @@ export async function ensureGroupExists(group: {
   await db.group.upsert({
     where: { id: group.id },
     update: data,
-    create: data,
+    create: {
+      ...data,
+      name: data.name ?? `no-name-yet-${data.id}`
+    },
   })
 }
 

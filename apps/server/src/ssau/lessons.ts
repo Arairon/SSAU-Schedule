@@ -129,10 +129,9 @@ export async function updateWeekForUser(
   if (error) {
     log.error(
       `Error receiving schedule. ${week.id} (${week.owner}/${week.groupId}/${week.year}/${week.number})`,
-      { user: user.id, tag: opts?.loggingTag },
+      { user: user.id, tag: opts?.loggingTag, object: error },
     )
-    log.error(JSON.stringify(error))
-    return
+    throw new Error("Schedule parsing error")
   }
 
   if (!weekSched) {
@@ -140,19 +139,19 @@ export async function updateWeekForUser(
       `No schedule, despite no errors in parsing ${week.id} (${week.owner}/${week.groupId}/${week.year}/${week.number})`,
       { user: user.id, tag: opts?.loggingTag },
     )
-    return
+    throw new Error("Schedule parsing error")
   }
 
   // Process week
   const knownLessons = someoneElsesGroup
     ? await getWeekLessons(user, weekNumber, opts.groupId, {
-        ignoreIet: true,
-        ignorePreferences: true,
-      })
+      ignoreIet: true,
+      ignorePreferences: true,
+    })
     : await getWeekLessons(user, weekNumber, undefined, {
-        ignoreIet: false, // Get known lessons regardless of iet. They will be filtered out later
-        ignorePreferences: true,
-      })
+      ignoreIet: false, // Get known lessons regardless of iet. They will be filtered out later
+      ignorePreferences: true,
+    })
   const updatedTeachers: number[] = []
   const updatedGroups: number[] = []
   const updatedFlows: number[] = []
@@ -238,23 +237,23 @@ export async function updateWeekForUser(
         week:
           lessonInfo.week !== week.number // Create placeholder for other weeks
             ? {
-                connectOrCreate: {
-                  where: {
-                    owner_groupId_year_number: {
-                      owner: week.owner,
-                      groupId: week.groupId,
-                      year: week.year,
-                      number: lessonInfo.week,
-                    },
-                  },
-                  create: {
+              connectOrCreate: {
+                where: {
+                  owner_groupId_year_number: {
                     owner: week.owner,
                     groupId: week.groupId,
                     year: week.year,
                     number: lessonInfo.week,
                   },
                 },
-              }
+                create: {
+                  owner: week.owner,
+                  groupId: week.groupId,
+                  year: week.year,
+                  number: lessonInfo.week,
+                },
+              },
+            }
             : undefined, // Current week is handled separately with lessonsInThisWeek
       }
       const lesson = Object.assign({}, weekInfo, info)
@@ -353,23 +352,23 @@ export async function updateWeekForUser(
           week:
             lessonInfo.week !== week.number // Create placeholder for other weeks
               ? {
-                  connectOrCreate: {
-                    where: {
-                      owner_groupId_year_number: {
-                        owner: week.owner,
-                        groupId: week.groupId,
-                        year: week.year,
-                        number: lessonInfo.week,
-                      },
-                    },
-                    create: {
+                connectOrCreate: {
+                  where: {
+                    owner_groupId_year_number: {
                       owner: week.owner,
                       groupId: week.groupId,
                       year: week.year,
                       number: lessonInfo.week,
                     },
                   },
-                }
+                  create: {
+                    owner: week.owner,
+                    groupId: week.groupId,
+                    year: week.year,
+                    number: lessonInfo.week,
+                  },
+                },
+              }
               : undefined, // Current week is handled separately with lessonsInThisWeek
         }
         const lesson = Object.assign({}, individualInfo, info)

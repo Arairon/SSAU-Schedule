@@ -20,9 +20,9 @@ const LessonSchema = s.object({
 
 const GroupSchema = s.object({
   id: s.number(),
-  name: s.string(),
+  name: s.string().optional(),
   subgroup: s.number().or(s.null()),
-})
+}).required()
 
 const TeacherSchema = s.object({
   id: s.number(),
@@ -55,7 +55,7 @@ const WeekLessonListSchema = s.object({
     id: s.number(),
     // name, abbrev
   }),
-  weeklyDetail: s.boolean(),
+  // weeklyDetail: s.boolean(), // is now int?
   conference: s
     .object({
       id: s.any().nullable(),
