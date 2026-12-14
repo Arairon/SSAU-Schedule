@@ -20,5 +20,26 @@ function initDb() {
 const database = initDb()
 
 export const db = {
-  getInstance: () => database
+  getInstance: () => database,
+  state: {
+    admin: {
+      get forwardDms(): boolean {
+        const row = database
+          .query('SELECT "value" FROM key_value_store WHERE "key" = ?')
+          .get("state-admin-forwardDms") as { value: string } | null
+
+        return row?.value === "true"
+      },
+      set forwardDms(value: boolean) {
+        database
+          .query(
+            `INSERT INTO key_value_store ("key", "value") VALUES (?, ?)
+             ON CONFLICT ("key") DO UPDATE SET "value" = excluded."value"`,
+          )
+          .run("state-admin-forwardDms", String(value))
+      },
+    },
+  }
 }
+
+export const state = db.state

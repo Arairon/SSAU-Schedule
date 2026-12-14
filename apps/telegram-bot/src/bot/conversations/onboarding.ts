@@ -28,8 +28,8 @@ const ONBOARD_SUBGROUP_2 = "onboard_subgroup_2"
 const ONBOARD_NOTIFY_ENABLE = "onboard_notify_enable"
 const ONBOARD_NOTIFY_DISABLE = "onboard_notify_disable"
 
-const ONBOARD_PROXY_ALLOW = "onboard_proxy_allow"
-const ONBOARD_PROXY_DENY = "onboard_proxy_deny"
+// const ONBOARD_PROXY_ALLOW = "onboard_proxy_allow"
+// const ONBOARD_PROXY_DENY = "onboard_proxy_deny"
 
 const notificationDefaults = {
   notifyBeforeLessons: 30 * 60,
@@ -57,16 +57,16 @@ async function askMode(
   ctx: GrammyContext,
   msg: { chat: { id: number }; message_id: number },
 ): Promise<"authed" | "unauthed" | null> {
-  const proxyUserExists = await conversation.external(() =>
-    api.misc.findProxiableUser.get().then((res) => res.data),
-  )
+  // const proxyUserExists = await conversation.external(() =>
+  //   api.misc.findProxiableUser.get().then((res) => res.data),
+  // )
 
   const keyboard = new InlineKeyboard()
     .text("С входом в ЛК", ONBOARD_MODE_AUTHED)
     .row()
-  if (proxyUserExists) {
-    keyboard.text("Без входа", ONBOARD_MODE_UNAUTHED).row()
-  }
+  // if (proxyUserExists) {
+  keyboard.text("Без входа", ONBOARD_MODE_UNAUTHED).row()
+  // }
 
   keyboard.text("Отмена", ONBOARD_CANCEL)
 
@@ -76,17 +76,17 @@ async function askMode(
     `\
 Выберите режим:
 • С входом в ЛК (с поддержкой ИОТов)
-${
-  proxyUserExists
-    ? "• Без входа (анонимно)"
-    : "\nАнонимный вход недоступен (нет пользователей, разрешивших использовать их аккаунт для прокси-запросов)"
-}
+• Без входа (анонимно)
 
 Для отмены: /cancel`,
     {
       reply_markup: keyboard,
     },
   )
+  // ${proxyUserExists
+  //       ? "• Без входа (анонимно)"
+  //       : "\nАнонимный вход недоступен (нет пользователей, разрешивших использовать их аккаунт для прокси-запросов)"
+  //     }
 
   while (true) {
     const update = await wait({
@@ -433,53 +433,53 @@ async function askNotifications(
   }
 }
 
-async function askProxyPermission(
-  conversation: Conversation,
-  ctx: GrammyContext,
-  msg: { chat: { id: number }; message_id: number },
-): Promise<boolean | null> {
-  await ctx.api.editMessageText(
-    msg.chat.id,
-    msg.message_id,
-    `\
-Разрешить использовать ваш аккаунт для анонимных запросов?
+// async function askProxyPermission(
+//   conversation: Conversation,
+//   ctx: GrammyContext,
+//   msg: { chat: { id: number }; message_id: number },
+// ): Promise<boolean | null> {
+//   await ctx.api.editMessageText(
+//     msg.chat.id,
+//     msg.message_id,
+//     `\
+// Разрешить использовать ваш аккаунт для анонимных запросов?
 
-Это позволит другим пользователям, которые не вошли в ЛК, получать своё расписание из API личного кабинета через ваш аккаунт. \
-Ваши данные не будут видны други пользователям, а на вашем аккаунте не будет выполняться никаких действий, кроме получения данных о расписании.
-`,
-    {
-      reply_markup: new InlineKeyboard()
-        .text("✅ Разрешить", ONBOARD_PROXY_ALLOW)
-        .text("❌ Запретить", ONBOARD_PROXY_DENY)
-        .row()
-        .text("Отмена", ONBOARD_CANCEL),
-    },
-  )
+// Это позволит другим пользователям, которые не вошли в ЛК, получать своё расписание из API личного кабинета через ваш аккаунт. \
+// Ваши данные не будут видны други пользователям, а на вашем аккаунте не будет выполняться никаких действий, кроме получения данных о расписании.
+// `,
+//     {
+//       reply_markup: new InlineKeyboard()
+//         .text("✅ Разрешить", ONBOARD_PROXY_ALLOW)
+//         .text("❌ Запретить", ONBOARD_PROXY_DENY)
+//         .row()
+//         .text("Отмена", ONBOARD_CANCEL),
+//     },
+//   )
 
-  while (true) {
-    const update = await wait({
-      conversation,
-      catchText: true,
-      catchCallback: true,
-    })
-    if (!update) continue
-    if (update.text === "/cancel") return null
+//   while (true) {
+//     const update = await wait({
+//       conversation,
+//       catchText: true,
+//       catchCallback: true,
+//     })
+//     if (!update) continue
+//     if (update.text === "/cancel") return null
 
-    const data = update.data
-    if (!data) continue
-    if (!data.startsWith(ONBOARD_PREFIX)) {
-      await update.ctx
-        .answerCallbackQuery("Действие недоступно во время стартового диалога")
-        .catch()
-      continue
-    }
-    await update.ctx.answerCallbackQuery().catch()
+//     const data = update.data
+//     if (!data) continue
+//     if (!data.startsWith(ONBOARD_PREFIX)) {
+//       await update.ctx
+//         .answerCallbackQuery("Действие недоступно во время стартового диалога")
+//         .catch()
+//       continue
+//     }
+//     await update.ctx.answerCallbackQuery().catch()
 
-    if (data === ONBOARD_CANCEL) return null
-    if (data === ONBOARD_PROXY_ALLOW) return true
-    if (data === ONBOARD_PROXY_DENY) return false
-  }
-}
+//     if (data === ONBOARD_CANCEL) return null
+//     if (data === ONBOARD_PROXY_ALLOW) return true
+//     if (data === ONBOARD_PROXY_DENY) return false
+//   }
+// }
 
 async function onboardingConversation(
   conversation: Conversation,
@@ -602,13 +602,13 @@ async function onboardingConversation(
   }
 
   let allowsProxy: boolean | null = null
-  if (mode === "authed") {
-    allowsProxy = await askProxyPermission(conversation, ctx, msg)
-    if (allowsProxy === null) {
-      await cancelOnboarding(ctx, msg.chat.id, msg.message_id)
-      return
-    }
-  }
+  // if (mode === "authed") {
+  //   allowsProxy = await askProxyPermission(conversation, ctx, msg)
+  //   if (allowsProxy === null) {
+  //     await cancelOnboarding(ctx, msg.chat.id, msg.message_id)
+  //     return
+  //   }
+  // }
 
   const finalUser = await conversation.external(() =>
     api.user
@@ -658,11 +658,11 @@ async function onboardingConversation(
 Группа: ${finalUser.group?.name ?? "Не выбрана"} (${subgroup || "Обе"})
 Тема: ${stylemaps[theme]?.description ?? theme}
 Уведомления: ${notificationsEnabled ? "включены" : "отключены"}
-${
-  mode === "authed"
-    ? `Анонимный доступ: ${allowsProxy ? "разрешён (Спасибо!)" : "запрещён"}`
-    : "Если вы позже захотите войти в ЛК, используйте /login"
-}
+${mode === "authed"
+      ? ""
+      // ? `Анонимный доступ: ${allowsProxy ? "разрешён (Спасибо!)" : "запрещён"}`
+      : "Если вы позже захотите войти в ЛК, используйте /login"
+    }
 
 Изменить всё можно через /options
 Получить расписание: /schedule

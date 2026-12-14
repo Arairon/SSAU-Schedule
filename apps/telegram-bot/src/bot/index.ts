@@ -19,7 +19,7 @@ import { type BotCommand } from "grammy/types"
 
 import type { Update } from "grammy/types"
 import { getVersionString } from "@ssau-schedule/shared/version"
-import { db } from "../db"
+import { db, state } from "../db"
 import { BunSQLiteAdapter } from "./storageAdapter"
 
 function createBot(): GrammyBot<Context> {
@@ -194,6 +194,16 @@ async function initBot(bot: GrammyBot<Context>) {
     log.debug(`[chat] (${ctx.from.username ?? "N/A"}): ${ctx.message.text}`, {
       user: ctx.from.id,
     })
+    if (state.admin.forwardDms && env.SCHED_BOT_ADMIN_TGID && ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) {
+      try {
+        ctx.forwardMessage(`${env.SCHED_BOT_ADMIN_TGID}`)
+      } catch (e) {
+        log.warn("Error during forward", { user: ctx.from.id, object: { error: e } })
+        ctx.api.sendMessage(`${env.SCHED_BOT_ADMIN_TGID}`,
+          `@${ctx.from.username} (${ctx.from.first_name} #${ctx.from.id})\n` + ctx.message.text
+        )
+      }
+    }
   })
 }
 

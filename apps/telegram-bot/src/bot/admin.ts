@@ -8,6 +8,7 @@ import { api } from "@/bot/serverClient"
 import type { MessageEntity } from "grammy/types"
 import { getUser } from "./misc"
 import { getVersionString } from "@ssau-schedule/shared/version"
+import { state } from "../db"
 
 export type ScheduledMessage = {
   chatId: string
@@ -353,6 +354,38 @@ ${botVersion} @${env.SCHED_HOST_NAME}
 Версия сервера:
 ${serverVersion}
 `)
+  })
+
+  const allowedAdminCmds = [
+    "forwardDms", "printState"
+  ] as const
+  type AllowedAdminCmd = (typeof allowedAdminCmds)[number]
+  function isAllowedAdminCmd(cmd: string): cmd is AllowedAdminCmd {
+    return allowedAdminCmds.some((allowed) => allowed === cmd)
+  }
+
+  commands.command("admin", "Various admin utils", async (ctx) => {
+    if (!ctx.from || !ctx.message) return
+    if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return
+
+    const [cmd, ...args] = ctx.match.split(" ")
+    if (!isAllowedAdminCmd(cmd)) {
+      return ctx.reply(`Invalid cmd: ${cmd}. See: ${allowedAdminCmds.join(", ")}`)
+    }
+    switch (cmd) {
+      case "forwardDms": {
+        if (args[0]) {
+          state.admin.forwardDms = ["true", "1"].includes(args[0].toLowerCase())
+        }
+        return ctx.reply(`forwardDms = ${state.admin.forwardDms}`)
+      }
+      case "printState": {
+        return ctx.reply("<pre>" + JSON.stringify(state, null, 2) + "</pre>", { parse_mode: "HTML" })
+      }
+      default:
+        cmd satisfies never;
+        ctx.reply(`Unhandled cmd: ${cmd}`)
+    }
   })
 
   bot.use(commands)
