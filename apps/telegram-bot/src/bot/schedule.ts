@@ -914,7 +914,7 @@ ${generateTextLesson(lesson)}
   })
 
   // Bot hears a teacher's name (1-3 words cyrillic)
-  bot.hears(/^([а-яА-ЯёЁ]{3,}) ?([а-яА-ЯёЁ]+ ?){0,2}$/, async (ctx) => {
+  bot.hears(/^([а-яА-ЯёЁ]{3,}) ?([а-яА-ЯёЁ]+ ?){0,2}$/, async (ctx, next) => {
     if (!ctx.from || !ctx.message || !ctx.message.text) return
     if (ctx.chat?.type !== "private") {
       return
@@ -928,9 +928,10 @@ ${generateTextLesson(lesson)}
       .then((res) => res.data)
       .catch(() => null)
     if (!teachers || (Array.isArray(teachers) && teachers.length === 0)) {
-      return ctx.reply(
+      ctx.reply(
         "Преподаватель с таким именем не найден\nПопробуйте ввести фамилию или фамилию и имя\nПример: 'Иванов' или 'Иванов Иван'",
       )
+      return next()
     }
     if (Array.isArray(teachers)) {
       void ctx.deleteMessage().catch(() => {

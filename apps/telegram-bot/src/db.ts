@@ -19,24 +19,38 @@ function initDb() {
 
 const database = initDb()
 
+function getStateToggleValue(key: string) {
+  const row = database
+    .query('SELECT "value" FROM key_value_store WHERE "key" = ?')
+    .get(key) as { value: string } | null
+
+  return row?.value === "true"
+}
+
+function setStateToggleValue(key: string, value: boolean) {
+  database
+    .query(
+      `INSERT INTO key_value_store ("key", "value") VALUES (?, ?)
+             ON CONFLICT ("key") DO UPDATE SET "value" = excluded."value"`,
+    )
+    .run(key, String(value))
+}
+
 export const db = {
   getInstance: () => database,
   state: {
     admin: {
       get forwardDms(): boolean {
-        const row = database
-          .query('SELECT "value" FROM key_value_store WHERE "key" = ?')
-          .get("state-admin-forwardDms") as { value: string } | null
-
-        return row?.value === "true"
+        return getStateToggleValue("state-admin-forwardDms")
       },
       set forwardDms(value: boolean) {
-        database
-          .query(
-            `INSERT INTO key_value_store ("key", "value") VALUES (?, ?)
-             ON CONFLICT ("key") DO UPDATE SET "value" = excluded."value"`,
-          )
-          .run("state-admin-forwardDms", String(value))
+        setStateToggleValue("state-admin-forwardDms", value)
+      },
+      get forwardRepliesToDms(): boolean {
+        return getStateToggleValue("state-admin-forwardRepliesToDms")
+      },
+      set forwardRepliesToDms(value: boolean) {
+        setStateToggleValue("state-admin-forwardRepliesToDms", value)
       },
     },
   }

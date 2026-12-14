@@ -357,9 +357,12 @@ ${serverVersion}
   })
 
   const allowedAdminCmds = [
-    "forwardDms", "printState"
+    "state",
   ] as const
   type AllowedAdminCmd = (typeof allowedAdminCmds)[number]
+  function isAdminStateKey(key: string): key is keyof typeof state.admin {
+    return Object.hasOwn(state.admin, key)
+  }
   function isAllowedAdminCmd(cmd: string): cmd is AllowedAdminCmd {
     return allowedAdminCmds.some((allowed) => allowed === cmd)
   }
@@ -373,13 +376,13 @@ ${serverVersion}
       return ctx.reply(`Invalid cmd: ${cmd}. See: ${allowedAdminCmds.join(", ")}`)
     }
     switch (cmd) {
-      case "forwardDms": {
-        if (args[0]) {
-          state.admin.forwardDms = ["true", "1"].includes(args[0].toLowerCase())
+      case "state": {
+        if (isAdminStateKey(args[0])) {
+          if (args[1]) {
+            state.admin[args[0]] = ["true", "1"].includes(args[1].toLowerCase())
+          }
+          return ctx.reply(`forwardDms = ${state.admin.forwardDms}`)
         }
-        return ctx.reply(`forwardDms = ${state.admin.forwardDms}`)
-      }
-      case "printState": {
         return ctx.reply("<pre>" + JSON.stringify(state, null, 2) + "</pre>", { parse_mode: "HTML" })
       }
       default:
