@@ -19,6 +19,8 @@ import { type BotCommand } from "grammy/types"
 
 import type { Update } from "grammy/types"
 import { getVersionString } from "@ssau-schedule/shared/version"
+import { db } from "../db"
+import { BunSQLiteAdapter } from "./storageAdapter"
 
 function createBot(): GrammyBot<Context> {
   return new GrammyBot<Context>(env.SCHED_BOT_TOKEN)
@@ -71,6 +73,9 @@ async function initBot(bot: GrammyBot<Context>) {
   bot.use(
     session({
       initial: getDefaultSession,
+      storage: new BunSQLiteAdapter<Session>(db.getInstance(), {
+        tableName: "key_value_store",
+      }),
     }),
   )
 

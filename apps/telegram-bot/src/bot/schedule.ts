@@ -25,6 +25,8 @@ import { uploadScheduleImage } from "./imageUploading"
 import { api } from "@/bot/serverClient"
 import { getUser } from "./misc"
 
+const activeScheduleUpdates = new Map<string, number>()
+
 function answerCallbackQueryOrReply(ctx: Context, text: string) {
   if (ctx.callbackQuery) {
     return ctx.answerCallbackQuery(text)
@@ -107,17 +109,31 @@ export async function sendTimetable(
     forceNewMessage?: boolean
   },
 ) {
+  const sessionKey = `${ctx.chat?.id ?? "no-chat"}:${ctx.from?.id ?? "no-user"}`
+  const activeUpdateAt = activeScheduleUpdates.get(sessionKey)
+  if (activeUpdateAt) {
+    ctx.session.startedScheduleUpdateAt = null
+    return answerCallbackQueryOrReply(
+      ctx,
+      "Обновление уже запущено, пожалуйста подождите.",
+    )
+  }
+
+  const existingUpdateAt = ctx.session.startedScheduleUpdateAt
   if (
-    ctx.session.startedScheduleUpdateAt &&
-    Date.now() - ctx.session.startedScheduleUpdateAt.getTime() < 30_000
+    existingUpdateAt &&
+    Date.now() - existingUpdateAt < 30_000
   ) {
+    ctx.session.startedScheduleUpdateAt = null
     return answerCallbackQueryOrReply(
       ctx,
       "Обновление уже запущено, пожалуйста подождите.",
     )
   }
   if (!ctx.from) return
-  ctx.session.startedScheduleUpdateAt = new Date()
+  const updateStartedAt = Date.now()
+  activeScheduleUpdates.set(sessionKey, updateStartedAt)
+  ctx.session.startedScheduleUpdateAt = updateStartedAt
   try {
     const userId = ctx.from.id // let
     if (ctx.chat?.type !== "private") {
@@ -496,6 +512,9 @@ ${weekInfo ? formatTimeDelta(weekInfo.cachedUntil.getTime() - Date.now()) : "N/A
     })
     return answerCallbackQueryOrReply(ctx, "Произошла ошибка при обновлении.")
   } finally {
+    if (activeScheduleUpdates.get(sessionKey) === updateStartedAt) {
+      activeScheduleUpdates.delete(sessionKey)
+    }
     ctx.session.startedScheduleUpdateAt = null
   }
 }
@@ -557,7 +576,7 @@ export async function initSchedule(bot: Bot<Context>) {
     // if (!groupId && ctx.chat.type !== "private") {
     //   return sendGroupTimetable(ctx, week);
     // }
-    sendTimetable(ctx, {
+    await sendTimetable(ctx, {
       week,
       groupId,
     }).catch((e) => {
@@ -583,7 +602,7 @@ export async function initSchedule(bot: Bot<Context>) {
         )
         return ctx.answerCallbackQuery("Ошибка: Неверный запрос")
       }
-      sendTimetable(ctx, {
+      await sendTimetable(ctx, {
         week,
         groupId: mode === "g" ? id : undefined,
         teacherId: mode === "t" ? id : undefined,
@@ -694,14 +713,16 @@ ${generateTextLessonList(day.lessons, { showWindows: true })}
     const args = ctx.message.text!.split(" ").slice(1)
     if (args.includes("admin") && ctx.from.id === env.SCHED_BOT_ADMIN_TGID) {
       let msg = JSON.stringify(daySchedule, undefined, 2)
-      while (msg.length > 1000) {
-        await ctx.reply(msg.slice(0, 1000), {
+      while (msg.length > 4000) {
+        await ctx.reply(`<pre>${msg.slice(0, 4000)}</pre>`, {
           link_preview_options: { is_disabled: true },
+          parse_mode: "HTML"
         })
-        msg = msg.slice(1000)
+        msg = msg.slice(4000)
       }
-      return ctx.reply(msg, {
+      return ctx.reply(`<pre>${msg}</pre>`, {
         link_preview_options: { is_disabled: true },
+        parse_mode: "HTML"
       })
     }
 

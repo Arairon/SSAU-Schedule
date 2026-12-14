@@ -21,7 +21,7 @@ export interface Session {
     updText: string | null
     notificationsRescheduleTimeout: NodeJS.Timeout | null
   }
-  startedScheduleUpdateAt: Date | null
+  startedScheduleUpdateAt: number | null
   scheduleViewer: ScheduleViewer
   nerdMode: boolean
 }
