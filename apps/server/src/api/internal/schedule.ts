@@ -14,7 +14,7 @@ import {
   groupContinousLessons,
   type RequestStateUpdate,
 } from "@ssau-schedule/shared/misc"
-import { getWeekFromDate } from "@ssau-schedule/shared/date"
+import { getWeekFromDate, semesters } from "@ssau-schedule/shared/date"
 import { streamWithUpdates } from "@/server/lib/apiUpdateStream"
 import { generateTimetableImageHtml } from "@/server/schedule/image"
 import { stringBool } from "@/server/lib/misc"
@@ -237,7 +237,12 @@ export const app = new Elysia()
 
       const now = new Date()
       const currentWeek = getWeekFromDate(now)
-      const firstSemester = currentWeek < 23
+      const semester = currentWeek < semesters.second.start ? semesters.fisrt : semesters.second
+
+      for (let i = 0; i < 5; i++) {
+        const weekNumber = semester.end - i
+        await schedule.getTimetable(user, weekNumber)
+      }
 
       const exams: TimetableLesson[] = (
         await db.lesson.findMany({
@@ -251,8 +256,8 @@ export const app = new Elysia()
               in: query.includeConsultations ? ["Exam", "Consult"] : ["Exam"],
             },
             weekNumber: {
-              gte: firstSemester ? 0 : 23,
-              lte: firstSemester ? 22 : 52,
+              gte: semester.start,
+              lte: semester.end,
             },
           },
           include: {

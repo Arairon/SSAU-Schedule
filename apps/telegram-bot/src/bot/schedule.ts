@@ -8,7 +8,7 @@ import {
   formatTimeDelta,
   getPersonShortname,
 } from "@ssau-schedule/shared/utils"
-import { getWeekFromDate } from "@ssau-schedule/shared/date"
+import { getCurrentYearId, getRealYearFromId, getWeekFromDate } from "@ssau-schedule/shared/date"
 import { env } from "@/bot/env"
 import {
   formatLesson,
@@ -666,7 +666,9 @@ ${generateTextLessonList(day.lessons, { showWindows: true })}
     if (Number.isNaN(day) || Number.isNaN(month)) {
       return ctx.reply("Ошибка: неверный формат даты")
     }
-    const date = new Date(now.getFullYear(), month - 1, day)
+    let year = getRealYearFromId(getCurrentYearId())
+    if (month < 7) year++
+    const date = new Date(year, month - 1, day)
     const dateStr = date.toLocaleDateString("ru-RU", {
       weekday: "long",
       day: "2-digit",

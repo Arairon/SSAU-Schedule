@@ -82,3 +82,18 @@ export function isSameDay(date1: Date, date2: Date) {
 
   return d1.getTime() === d2.getTime();
 }
+
+export const semesters = {
+  fisrt: {
+    start: 0,
+    end: 22
+  } as const,
+  second: {
+    start: 23,
+    end: 40
+  } as const,
+  summer: {
+    start: 41,
+    end: 52
+  } as const
+} as const
