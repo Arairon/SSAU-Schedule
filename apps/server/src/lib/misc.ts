@@ -12,14 +12,14 @@ export const stringBool = z
 
 export async function ensureGroupExists(group: {
   id: number
-  name: string
+  name?: string
   specId?: number
   specName?: string
   spec?: { id: number; name: string }
 }) {
   const data = {
     id: group.id,
-    name: group.name,
+    name: group.name || undefined,
     specId: group.specId ?? group.spec?.id ?? undefined,
     specName: group.specName ?? group.spec?.name ?? undefined,
   }
@@ -55,6 +55,7 @@ export async function ensureFlowExists(flow: {
 
 export async function ensureTeacherExists(
   teacher: Omit<TeacherType, "state"> & { state?: string },
+  opts: { noUpdate?: boolean } = {}
 ) {
   const data = {
     id: teacher.id,
@@ -64,7 +65,7 @@ export async function ensureTeacherExists(
   }
   await db.teacher.upsert({
     where: { id: teacher.id },
-    update: data,
+    update: opts.noUpdate ? {} : data,
     create: {
       ...data,
       state: "unknown",

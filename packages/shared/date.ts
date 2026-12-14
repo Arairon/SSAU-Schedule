@@ -29,7 +29,13 @@ export function getCurrentYearId() {
 }
 
 export function getRealYearFromId(yearId: number) {
+  if (yearId > 2011) return yearId
   return yearId + 2011; // Constant. Blame SSAU
+}
+
+export function getYearIdFromRealYear(year: number) {
+  if (year < 2011) return year
+  return year - 2011; // Constant. Blame SSAU
 }
 
 export function getWeekFromDate(date: Date, options?: { unclamped?: boolean }) {

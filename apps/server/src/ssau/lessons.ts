@@ -8,12 +8,17 @@ import {
   getCurrentYearId,
   getLessonDate,
   getWeekFromDate,
+  getYearIdFromRealYear,
 } from "@ssau-schedule/shared/date"
-import { getWeek, getWeekLessons } from "@/server/lib/week"
+import { getWeek, getWeekLessons, WeekObject } from "@/server/lib/week"
 import log from "@/server/logger"
 import axios from "axios"
 import { WeekResponseSchema } from "./schemas/schedule"
-import { formatBigInt, formatSentence } from "@ssau-schedule/shared/utils"
+import {
+  formatBigInt,
+  formatSentence,
+  md5int,
+} from "@ssau-schedule/shared/utils"
 import { getLessonTypeEnum } from "./types"
 import {
   ensureFlowExists,
@@ -24,6 +29,7 @@ import {
 import { TimeSlotMap } from "@ssau-schedule/shared/timeSlotMap"
 import { db } from "@/server/db"
 import { sendScheduledNotifications } from "../lib/tasks"
+import { getGroupWeekFromSsauRasp } from "./rasp"
 
 Object.assign(axios.defaults.headers, {
   "Cache-Control": "no-cache",
@@ -43,7 +49,6 @@ export async function updateWeekForUser(
   const groupId = (someoneElsesGroup ? opts.groupId : user.groupId) ?? undefined
 
   const week = await getWeek(user, weekNumber, { groupId, year })
-  const weekIsCommon = week.owner === 0
 
   log.info(
     `[SSAU] Updating week #${week.id} (${week.owner}/${week.groupId}/${week.year}/${week.number})`,
@@ -52,68 +57,316 @@ export async function updateWeekForUser(
 
   if (!user.authCookie && user.username) await lk.ensureAuth(user)
   const userIsAuthed = !!user.authCookie
-  let lkUser = userIsAuthed ? user : await lk.getProxyUser()
+  // let lkUser = userIsAuthed ? user : await lk.getProxyUser()
 
-  if (!lkUser) {
-    log.warn(`User ${user.id} has no auth and no proxy user available`, {
+  // if (!lkUser) {
+  //   log.warn(`User ${user.id} has no auth and no proxy user available`, {
+  //     user: user.id,
+  //     tag: opts?.loggingTag,
+  //   })
+  //   throw new Error("Auth error")
+  // }
+
+  // let attemptsLeft = 3
+  // while (!(await lk.ensureAuth(lkUser))) {
+  //   log.debug(
+  //     `Failed to auth user ${lkUser.id}, trying another account. Attempts left: ${attemptsLeft}`,
+  //     { user: user.id, tag: opts?.loggingTag },
+  //   )
+  //   lkUser = await lk.getProxyUser()
+  //   if (!lkUser) {
+  //     log.warn(`No proxy user available for ${user.id}`, {
+  //       user: user.id,
+  //       tag: opts?.loggingTag,
+  //     })
+  //     throw new Error("Auth error")
+  //   }
+  //   attemptsLeft--
+  //   if (attemptsLeft <= 0) {
+  //     log.warn(`Failed to auth user ${lkUser.id} after multiple attempts`, {
+  //       user: user.id,
+  //       tag: opts?.loggingTag,
+  //     })
+  //     throw new Error("Auth error")
+  //   }
+  // }
+
+  // const isUsingProxyUser = lkUser.id !== user.id
+  // if (isUsingProxyUser) {
+  //   log.debug(`Using proxy user ${lkUser.id} for ${user.id}`, {
+  //     user: user.id,
+  //     tag: opts?.loggingTag,
+  //   })
+  if (userIsAuthed && !user.authCookie) {
+    // User was authed, but cookie was invalid and got erased by ensureAuth
+    log.warn(`User lost session, scheduling a notification`, {
       user: user.id,
       tag: opts?.loggingTag,
     })
-    throw new Error("Auth error")
+    void scheduleMessage(
+      user.tgId,
+      new Date(),
+      `⚠️ Произошла ошибка при попытке обновить сессию. Пожалуйста, авторизуйтесь заново через /login чтобы восстановить доступ к ИОТам`,
+    ).then(() => sendScheduledNotifications())
+  }
+  // }
+
+  if (userIsAuthed && !someoneElsesGroup)
+    return updateWeekFromLk(user, week, opts)
+  else
+    return updateWeekFromRasp(user, week, opts)
+}
+
+async function updateWeekFromRasp(
+  user: User,
+  week: WeekObject,
+  opts?: { groupId?: number; year?: number; loggingTag?: string },
+) {
+  const now = new Date()
+  const someoneElsesGroup = opts?.groupId && opts.groupId !== user.groupId
+  if (someoneElsesGroup)
+    throw new Error(
+      "Updating groups that don't belong to the user is no longer supported",
+    )
+  if (week.year !== getCurrentYearId())
+    throw new Error("Unable to request Rasp update for a different year")
+  const weekNumber = week.number
+  const weekIsCommon = week.owner === 0
+  const res = await getGroupWeekFromSsauRasp({
+    groupId: week.groupId,
+    selectedWeek: week.number,
+  })
+  if (res.isErr()) {
+    log.error(
+      `Error receiving schedule from rasp. ${week.id} (${week.owner}/${week.groupId}/${week.year}/${week.number})`,
+      { user: user.id, tag: opts?.loggingTag, object: res.error },
+    )
+    throw new Error("Schedule parsing error from rasp")
+  }
+  const data = res.value
+
+  const knownLessons = await getWeekLessons(user, weekNumber, undefined, {
+    ignoreIet: true,
+    ignorePreferences: true,
+  })
+  const updatedTeachers: number[] = []
+  const updatedGroups: number[] = []
+  const updatedLessons: Lesson[] = []
+  const lessonValidUntilDate = new Date(Date.now() + 2592000_000)
+
+  for (const [id, name] of Object.entries(data.groups)) {
+    const groupId = Number(id)
+    if (!updatedGroups.includes(groupId)) {
+      await ensureGroupExists({ id: groupId, name })
+      updatedGroups.push(groupId)
+    }
   }
 
-  let attemptsLeft = 3
-  while (!(await lk.ensureAuth(lkUser))) {
+  const flattenAlternatives = <T extends { alts: T[] }>(lesson: T): T[] => [
+    lesson,
+    ...lesson.alts.flatMap(flattenAlternatives),
+  ]
+
+  for (const day of data.days) {
+    for (const listedLesson of day.lessons) {
+      for (const lesson of flattenAlternatives(listedLesson)) {
+        const discipline = formatSentence(lesson.discipline)
+        const groups =
+          lesson.groups.length > 0
+            ? lesson.groups
+            : [
+              {
+                id: week.groupId,
+                name: data.groups[week.groupId] ?? "",
+              },
+            ]
+
+        for (const group of groups) {
+          if (!updatedGroups.includes(group.id)) {
+            await ensureGroupExists(group)
+            updatedGroups.push(group.id)
+          }
+        }
+
+        const teacher = lesson.teacher ?? {
+          id: -md5int("ssau-rasp-unknown-teacher"),
+          name: "Unknown",
+        }
+        if (!updatedTeachers.includes(teacher.id)) {
+          await ensureTeacherExists(teacher, { noUpdate: true })
+          updatedTeachers.push(teacher.id)
+        }
+
+        const infoId = -(md5int(
+          JSON.stringify([
+            day.week,
+            day.weekday,
+            lesson.dayTimeSlot,
+            discipline,
+            lesson.type,
+          ]), 32
+        ))
+        const lessonInfo = {
+          ssauId: null,
+          infoId,
+          discipline,
+          type: lesson.type,
+          isIet: false,
+          teacherId: teacher.id,
+          dayTimeSlot: lesson.dayTimeSlot,
+          subgroup: lesson.subgroup,
+          isOnline: lesson.isOnline,
+          building: lesson.building,
+          room: lesson.room,
+          weekNumber: day.week,
+          weekday: day.weekday,
+          date: getLessonDate(day.week, day.weekday),
+          beginTime: lesson.beginTime,
+          endTime: lesson.endTime,
+          validUntil: lessonValidUntilDate,
+          week: { connect: { id: week.id } },
+        }
+        if (["Военная подготовка", "Военная кафедра"].includes(lessonInfo.discipline)) {
+          lessonInfo.type = LessonType.Military
+        }
+        const { week: lessonWeek, ...lessonData } = lessonInfo
+        const updatedLesson = await db.lesson.upsert({
+          where: {
+            discipline_type_weekNumber_weekday_dayTimeSlot: {
+              discipline,
+              type: lesson.type,
+              weekNumber: day.week,
+              weekday: day.weekday,
+              dayTimeSlot: lesson.dayTimeSlot,
+            },
+          },
+          create: {
+            ...lessonData,
+            week: lessonWeek,
+            groups: { connect: groups.map(({ id }) => ({ id })) },
+          },
+          update: {
+            ...lessonData,
+            week: lessonWeek,
+            groups: { connect: groups.map(({ id }) => ({ id })) },
+          },
+        })
+        updatedLessons.push(updatedLesson)
+      }
+    }
+  }
+
+  await db.week.update({
+    where: { id: week.id },
+    data: { updatedAt: now, cachedUntil: now },
+  })
+
+  if (!weekIsCommon) {
+    await db.week.upsert({
+      where: {
+        owner_groupId_year_number: {
+          owner: 0,
+          groupId: week.groupId,
+          year: week.year,
+          number: week.number,
+        },
+      },
+      create: {
+        owner: 0,
+        groupId: week.groupId,
+        year: week.year,
+        number: week.number,
+        updatedAt: now,
+        lessons: { connect: updatedLessons.map(({ id }) => ({ id })) },
+      },
+      update: {
+        updatedAt: now,
+        lessons: { connect: updatedLessons.map(({ id }) => ({ id })) },
+      },
+    })
+  }
+
+  const newLessons = updatedLessons.filter(
+    (updatedLesson) =>
+      !knownLessons.all.some((knownLesson) => knownLesson.id === updatedLesson.id),
+  )
+  const updatedLessonIds = updatedLessons.map(({ id }) => id)
+  const missingLessonsInfoId = knownLessons.all
+    .filter((knownLesson) => !updatedLessonIds.includes(knownLesson.id))
+    .map(({ infoId }) => infoId)
+
+  const orphanedLessons = await db.lesson.updateManyAndReturn({
+    where: {
+      week: { none: {} },
+      validUntil: { gt: now },
+    },
+    data: { validUntil: now },
+  })
+  missingLessonsInfoId.push(...orphanedLessons.map(({ infoId }) => infoId))
+
+  const removedLessons = await db.lesson.updateManyAndReturn({
+    where: {
+      infoId: { in: missingLessonsInfoId },
+      id: { notIn: newLessons.map(({ id }) => id) },
+      validUntil: { gt: now },
+    },
+    data: { validUntil: now },
+  })
+
+  if (missingLessonsInfoId.length) {
+    log.debug(`Invalidating infoIds: [${missingLessonsInfoId.join()}]`, {
+      user: user.id,
+      tag: opts?.loggingTag,
+    })
+  }
+  if (removedLessons.length) {
     log.debug(
-      `Failed to auth user ${lkUser.id}, trying another account. Attempts left: ${attemptsLeft}`,
+      `Invalidated missing lessons: ${removedLessons.map(({ id }) => id).join()} and orphaned: ${orphanedLessons.map(({ id }) => id).join()}`,
       { user: user.id, tag: opts?.loggingTag },
     )
-    lkUser = await lk.getProxyUser()
-    if (!lkUser) {
-      log.warn(`No proxy user available for ${user.id}`, {
-        user: user.id,
-        tag: opts?.loggingTag,
-      })
-      throw new Error("Auth error")
-    }
-    attemptsLeft--
-    if (attemptsLeft <= 0) {
-      log.warn(`Failed to auth user ${lkUser.id} after multiple attempts`, {
-        user: user.id,
-        tag: opts?.loggingTag,
-      })
-      throw new Error("Auth error")
-    }
   }
 
-  const isUsingProxyUser = lkUser.id !== user.id
-  if (isUsingProxyUser) {
-    log.debug(`Using proxy user ${lkUser.id} for ${user.id}`, {
-      user: user.id,
-      tag: opts?.loggingTag,
-    })
-    if (userIsAuthed && !user.authCookie) {
-      // User was authed, but cookie was invalid and got erased by ensureAuth
-      log.warn(`User lost session, scheduling a notification`, {
-        user: user.id,
-        tag: opts?.loggingTag,
-      })
-      void scheduleMessage(
-        user.tgId,
-        new Date(),
-        `⚠️ Произошла ошибка при попытке обновить сессию. Пожалуйста, авторизуйтесь заново через /login чтобы восстановить доступ к ИОТам`,
-      ).then(() => sendScheduledNotifications())
-    }
-  }
+  removedLessons.push(...orphanedLessons)
+  const filteredNewLessons = newLessons.filter(
+    ({ weekNumber: lessonWeekNumber }) =>
+      lessonWeekNumber === week.number ||
+      lessonWeekNumber === week.number + 1,
+  )
+  const filteredRemovedLessons = removedLessons.filter(
+    ({ weekNumber: lessonWeekNumber }) =>
+      lessonWeekNumber === week.number ||
+      lessonWeekNumber === week.number + 1,
+  )
+  log.debug(
+    `Updated week. Took ${formatBigInt(Date.now() - now.getTime())}ms. Added: [${filteredNewLessons.map(({ id }) => id).join()}] (${newLessons.length}) Removed: [${filteredRemovedLessons.map(({ id }) => id).join()}] (${removedLessons.length})`,
+    { user: user.id, tag: opts?.loggingTag },
+  )
 
+  return {
+    week,
+    new: newLessons.filter(({ weekNumber: lessonWeekNumber }) =>
+      lessonWeekNumber === week.number,
+    ),
+    removed: removedLessons.filter(({ weekNumber: lessonWeekNumber }) =>
+      lessonWeekNumber === week.number,
+    ),
+  }
+}
+
+async function updateWeekFromLk(user: User, week: WeekObject, opts?: { groupId?: number; year?: number; loggingTag?: string }) {
+  const now = new Date()
+  const someoneElsesGroup = opts?.groupId && opts.groupId !== user.groupId
+  if (someoneElsesGroup) throw new Error("Updating groups that don't belong to the user is no longer supported")
+  const weekNumber = week.number
+  const weekIsCommon = week.owner === 0
   const res = await axios.get(
     "https://lk.ssau.ru/api/proxy/timetable/get-timetable",
     {
       headers: {
-        Cookie: lkUser.authCookie,
+        Cookie: user.authCookie, // lkUser
       },
       params: {
-        yearId: week.year,
+        yearId: getYearIdFromRealYear(week.year),
         week: week.number,
         groupId: week.groupId,
         userType: "student",
@@ -143,15 +396,10 @@ export async function updateWeekForUser(
   }
 
   // Process week
-  const knownLessons = someoneElsesGroup
-    ? await getWeekLessons(user, weekNumber, opts.groupId, {
-      ignoreIet: true,
-      ignorePreferences: true,
-    })
-    : await getWeekLessons(user, weekNumber, undefined, {
-      ignoreIet: false, // Get known lessons regardless of iet. They will be filtered out later
-      ignorePreferences: true,
-    })
+  const knownLessons = await getWeekLessons(user, weekNumber, undefined, {
+    ignoreIet: false, // Get known lessons regardless of iet. They will be filtered out later
+    ignorePreferences: true,
+  })
   const updatedTeachers: number[] = []
   const updatedGroups: number[] = []
   const updatedFlows: number[] = []
@@ -225,7 +473,7 @@ export async function updateWeekForUser(
       const date = getLessonDate(lessonInfo.week, info.weekday)
       const timeslot = TimeSlotMap[info.dayTimeSlot]
       const weekInfo = {
-        id: lessonInfo.id,
+        ssauId: lessonInfo.id,
         isOnline: !!lessonInfo.isOnline,
         building: lessonInfo.building?.name,
         room: lessonInfo.room?.name,
@@ -260,19 +508,27 @@ export async function updateWeekForUser(
 
       const { groups, ...obj } = lesson
       const updatedLesson = await db.lesson.upsert({
-        where: { id: lesson.id },
+        where: {
+          discipline_type_weekNumber_weekday_dayTimeSlot: {
+            discipline: lesson.discipline,
+            type: lesson.type,
+            weekNumber: lesson.weekNumber,
+            weekday: lesson.weekday,
+            dayTimeSlot: lesson.dayTimeSlot
+          }
+        },
         create: Object.assign({}, obj, { groups: { connect: groups } }),
-        update: Object.assign({}, obj, { groups: { set: groups } }),
+        update: Object.assign({}, obj, { groups: { connect: groups } }), // not set, since groups are now borked
       })
 
       updatedLessons.push(updatedLesson)
-      if (lesson.weekNumber === week.number) lessonsInThisWeek.push(lesson.id)
+      if (lesson.weekNumber === week.number) lessonsInThisWeek.push(lesson.ssauId)
     }
   }
   //#endregion
 
   //#region Update IET lessons
-  if (week.owner !== 0 && !isUsingProxyUser && !someoneElsesGroup) {
+  if (week.owner !== 0 && !someoneElsesGroup) { // proxy check
     log.debug("Updating iet lessons", { user: user.id })
     //const flowsToJoin: number[] = [];
     for (const lessonList of weekSched.ietLessons) {
@@ -340,7 +596,7 @@ export async function updateWeekForUser(
         const date = getLessonDate(lessonInfo.week, info.weekday)
         const timeslot = TimeSlotMap[info.dayTimeSlot]
         const individualInfo = {
-          id: lessonInfo.id,
+          ssauId: lessonInfo.id,
           isOnline: !!lessonInfo.isOnline,
           building: lessonInfo.building?.name,
           room: lessonInfo.room?.name,
@@ -375,13 +631,21 @@ export async function updateWeekForUser(
 
         const { flows, ...obj } = lesson
         const updatedLesson = await db.lesson.upsert({
-          where: { id: lesson.id },
+          where: {
+            discipline_type_weekNumber_weekday_dayTimeSlot: {
+              discipline: lesson.discipline,
+              type: lesson.type,
+              weekNumber: lesson.weekNumber,
+              weekday: lesson.weekday,
+              dayTimeSlot: lesson.dayTimeSlot
+            }
+          },
           create: Object.assign({}, obj, { flows: { connect: flows } }),
-          update: Object.assign({}, obj, { flows: { set: flows } }),
+          update: Object.assign({}, obj, { flows: { connect: flows } }),
         })
 
         updatedLessons.push(updatedLesson)
-        if (lesson.weekNumber === week.number) lessonsInThisWeek.push(lesson.id)
+        if (lesson.weekNumber === week.number) lessonsInThisWeek.push(lesson.ssauId)
       }
     }
   } else {
@@ -395,11 +659,11 @@ export async function updateWeekForUser(
   await db.week.update({
     where: { id: week.id },
     data: {
-      lessons: {
-        set: lessonsInThisWeek.map((id) => {
-          return { id }
-        }),
-      },
+      // lessons: {
+      //   set: lessonsInThisWeek.map((ssauId) => {
+      //     return { ssauId }
+      //   }),
+      // },
       updatedAt: now,
       cachedUntil: now,
     },
@@ -424,19 +688,19 @@ export async function updateWeekForUser(
         groupId: week.groupId,
         year: week.year,
         number: week.number,
-        lessons: {
-          connect: lessonsInThisWeek.map((id) => {
-            return { id }
-          }),
-        },
+        // lessons: {
+        //   connect: lessonsInThisWeek.map((ssauId) => {
+        //     return { ssauId }
+        //   }),
+        // },
         updatedAt: now,
       },
       update: {
-        lessons: {
-          set: lessonsInThisWeek.map((id) => {
-            return { id }
-          }),
-        },
+        // lessons: {
+        //   set: lessonsInThisWeek.map((ssauId) => {
+        //     return { ssauId }
+        //   }),
+        // },
         updatedAt: now,
       },
     })

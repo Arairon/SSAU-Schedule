@@ -111,7 +111,8 @@ model CustomLesson {
 }
 
 model Lesson {
-  id            Int        @id // I trust in ssau's autoincremented ids :D
+  id            Int        @id @default(autoincrement())
+  ssauId        Int?       @unique
   infoId        Int // To invalidate lessons in bulk
   type          LessonType
   discipline    String
@@ -138,6 +139,8 @@ model Lesson {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt()
+
+  @@unique([discipline, type, weekNumber, weekday, dayTimeSlot])
 }
 
 model User {

@@ -22,7 +22,7 @@ const GroupSchema = s.object({
   id: s.number(),
   name: s.string().optional(),
   subgroup: s.number().or(s.null()),
-}).required()
+})//.required()
 
 const TeacherSchema = s.object({
   id: s.number(),
@@ -99,7 +99,7 @@ const WeekIetLessonListSchema = s.object({
     id: s.number(),
     // name, abbrev
   }),
-  weeklyDetail: s.boolean(),
+  // weeklyDetail: s.boolean(),
   conference: s
     .object({
       id: s.any().nullable(),

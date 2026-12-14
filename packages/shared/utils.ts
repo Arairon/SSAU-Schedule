@@ -40,6 +40,15 @@ export function md5(string: string) {
   hash.update(string);
   return hash.digest("hex");
 }
+export function md5int(string: string, bits: number = 0): number {
+  const hash = crypto.createHash("md5");
+  hash.update(string);
+  const digest = hash.digest().readUInt32BE(0);
+  if (bits) return digest % (2 ** bits / 2)
+  return digest
+}
+
+
 export type ReturnObj<T = void> =
   | ([T] extends [void]
     ? { ok: true; message?: string }

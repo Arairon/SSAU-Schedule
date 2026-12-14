@@ -156,6 +156,9 @@ export async function sendTimetable(
       null
     if (forceNewMessage) {
       msgId = null
+    } else {
+      if (!ctx?.callbackQuery?.message?.message_id && (ctx.session.scheduleViewer.groupId !== groupId || ctx.session.scheduleViewer.teacherId !== groupId))
+        msgId = null
     }
 
     const newMessageMode = !msgId
@@ -176,9 +179,9 @@ export async function sendTimetable(
 
     const group = groupId
       ? (await api.group
-          .id({ id: groupId ?? user.groupId! })
-          .get()
-          .then((res) => res.data))!
+        .id({ id: groupId ?? user.groupId! })
+        .get()
+        .then((res) => res.data))!
       : null
 
     const preferences = getUserPreferences(user)
@@ -531,9 +534,9 @@ export async function initSchedule(bot: Bot<Context>) {
       ?.at(1)
     const groupIds = group
       ? await api.ssau.findGroupOrOptions
-          .get({ query: { name: group } })
-          .then((res) => res.data)
-          .catch(() => null)
+        .get({ query: { name: group } })
+        .then((res) => res.data)
+        .catch(() => null)
       : undefined
     let groupId: number | undefined = undefined
     if (group || groupIds) {
@@ -651,7 +654,7 @@ ${generateTextLessonList(day.lessons, { showWindows: true })}
     if (!user) return
     if (!user.groupId) {
       return ctx.reply(
-        "За вами не закреплена группа, я не знаю какое расписание вам отправить :D\nПожалуйста настройте группу через /options",
+        "За вами не закреплена группа, я не знаю какое расписание вам отправить :D\nПожалуйста, настройте группу через /options",
       )
     }
     const match = ctx.match

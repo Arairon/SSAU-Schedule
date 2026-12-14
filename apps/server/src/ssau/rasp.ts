@@ -1,4 +1,5 @@
 import type {
+  DrawableLesson,
   DrawableTimetable,
   LessonType,
 } from "@ssau-schedule/shared/timetable"
@@ -9,6 +10,7 @@ import * as cheerio from "cheerio"
 import { ok, err } from "neverthrow"
 import { getCurrentYearId, getLessonDate } from "@ssau-schedule/shared/date"
 import { TimeSlotMap } from "@ssau-schedule/shared/timeSlotMap"
+import { md5, md5int } from "@ssau-schedule/shared/utils"
 
 type RaspLesson = {
   discipline: string
@@ -21,17 +23,17 @@ type RaspLesson = {
   endTime: Date
   teacher: {
     name: string
-    id: number
+    id: number // Teachers may be plain-text on some lessons
     state?: string
   } | null
   groups: {
     id: number
     name: string
-    subgroup: number | null
   }[]
   flows: []
   isIet: false
   subgroup: number | null
+  alts: RaspLesson[]
 }
 
 type RaspScheduleDay = {
@@ -49,6 +51,25 @@ export type RaspSchedule = {
   groups: Record<number, string>
 }
 
+function convertRaspLessionToDrawable(lesson: RaspLesson): DrawableLesson {
+  return {
+    dayTimeSlot: lesson.dayTimeSlot,
+    beginTime: lesson.beginTime,
+    endTime: lesson.endTime,
+    type: lesson.type,
+    discipline: lesson.discipline,
+    teacher: lesson.teacher ? { name: lesson.teacher.name } : null,
+    isOnline: lesson.isOnline,
+    building: lesson.building,
+    room: lesson.room,
+    isIet: false,
+    subgroup: lesson.subgroup,
+    groups: lesson.groups.map((g) => g.name),
+    flows: [],
+    alts: lesson.alts.map(convertRaspLessionToDrawable),
+  }
+}
+
 export function convertRaspScheduleToDrawable(
   schedule: RaspSchedule,
 ): DrawableTimetable {
@@ -60,21 +81,7 @@ export function convertRaspScheduleToDrawable(
       weekday: day.weekday,
       beginTime: day.beginTime,
       endTime: day.endTime,
-      lessons: day.lessons.map((lesson) => ({
-        dayTimeSlot: lesson.dayTimeSlot,
-        beginTime: lesson.beginTime,
-        endTime: lesson.endTime,
-        type: lesson.type,
-        discipline: lesson.discipline,
-        teacher: lesson.teacher ? { name: lesson.teacher.name } : null,
-        isOnline: lesson.isOnline,
-        building: lesson.building,
-        room: lesson.room,
-        isIet: false,
-        subgroup: lesson.subgroup,
-        groups: lesson.groups.map((g) => g.name),
-        flows: [],
-      })),
+      lessons: day.lessons.map(convertRaspLessionToDrawable),
     })),
   }
   return drawableSchedule
@@ -122,76 +129,107 @@ function parseSsauRaspTimetableCard(page: string) {
     }
     schedule.days.push(day)
     for (let timeSlotIndex = 0; timeSlotIndex < tableHeight; timeSlotIndex++) {
-      const lessonElement = items.eq(timeSlotIndex * 6 + dayIndex)
-      if (lessonElement.children().length === 0) {
+      const scheduleItem = items.eq(timeSlotIndex * 6 + dayIndex)
+      const lessonElements = scheduleItem.find(".schedule__lesson")
+      if (lessonElements.length === 0) {
         continue
       }
-      const lessonTypeRaw = lessonElement
-        .find(".schedule__lesson-type-chip")
-        .text()
-        .trim()
 
       const lessonTime = getLessonDate(schedule.week, dayIndex + 1).getTime()
       const timeslot = TimeSlotMap[timeSlotIndex + 1]
 
-      const lesson: RaspLesson = {
-        discipline: lessonElement.find(".schedule__discipline").text().trim(),
-        dayTimeSlot: timeSlotIndex + 1,
-        type: getLessonTypeFromName(lessonTypeRaw),
-        building: null,
-        room: null,
-        isOnline: true,
-        beginTime: new Date(lessonTime + timeslot.beginDelta),
-        endTime: new Date(lessonTime + timeslot.endDelta),
-        teacher: null,
-        groups: [],
-        subgroup: null,
-        flows: [],
-        isIet: false,
-      }
-
-      if (day.beginTime > lesson.beginTime) {
-        day.beginTime = new Date(lesson.beginTime)
-      }
-      if (day.endTime < lesson.endTime) {
-        day.endTime = new Date(lesson.endTime)
-      }
-
-      lessonElement.find(".schedule__group").each((_, el) => {
-        const groupId = /groupId=(\d+)/.exec($(el).attr("href") ?? "")?.[1]
-        const groupNameRaw = $(el).text().trim()
-        const [groupName, subgroupRaw] = groupNameRaw.split(" (")
-        const subgroup = subgroupRaw
-          ? parseInt(subgroupRaw.replace(")", ""))
-          : null
-        if (groupId && groupName) {
-          const id = parseInt(groupId)
-          lesson.groups.push({
-            id: id,
-            name: groupName,
-            subgroup: subgroup,
-          })
-          schedule.groups[id] = groupName
-          if (lesson.subgroup && subgroup && lesson.subgroup !== subgroup) {
-            lesson.subgroup = -1
-          }
-          lesson.subgroup ??= subgroup
+      const parsedLessons: RaspLesson[] = []
+      lessonElements.each((_, element) => {
+        const lessonElement = $(element)
+        const lessonTypeRaw = lessonElement
+          .find(".schedule__lesson-type-chip")
+          .text()
+          .trim()
+        const lesson: RaspLesson = {
+          discipline: lessonElement.find(".schedule__discipline").text().trim(),
+          dayTimeSlot: timeSlotIndex + 1,
+          type: getLessonTypeFromName(lessonTypeRaw),
+          building: null,
+          room: null,
+          isOnline: true,
+          beginTime: new Date(lessonTime + timeslot.beginDelta),
+          endTime: new Date(lessonTime + timeslot.endDelta),
+          teacher: null,
+          groups: [],
+          subgroup: null,
+          flows: [],
+          isIet: false,
+          alts: [],
         }
+
+        const teacherElement = lessonElement.find(".schedule__teacher")
+        const teacherLink = teacherElement.find("a").first()
+        const teacherName = (
+          teacherLink.length > 0 ? teacherLink.text() : teacherElement.text()
+        ).trim().replace(/([А-ЯЁ])\.([А-ЯЁ])\.$/, "$1. $2.")
+        if (teacherName) {
+          const rawTeacherId = /staffId=(\d+)/.exec(
+            teacherLink.attr("href") ?? "",
+          )?.[1]
+          let teacherId = parseInt(rawTeacherId || '0')
+          if (!teacherId) {
+            teacherId = -md5int(teacherName, 32)
+          }
+
+          lesson.teacher = {
+            name: teacherName,
+            id: teacherId
+          }
+        }
+
+        if (day.beginTime > lesson.beginTime) {
+          day.beginTime = new Date(lesson.beginTime)
+        }
+        if (day.endTime < lesson.endTime) {
+          day.endTime = new Date(lesson.endTime)
+        }
+
+        lessonElement.find(".schedule__group").each((_, el) => {
+          const groupId = /groupId=(\d+)/.exec($(el).attr("href") ?? "")?.[1]
+          const groupNameRaw = $(el).text().trim()
+          const [groupName, subgroupRaw] = groupNameRaw.split(" (") // teacher rasp has subgroups on groups
+          const subgroup = subgroupRaw
+            ? parseInt(subgroupRaw.replace(")", ""))
+            : null
+          if (groupId && groupName) {
+            const id = parseInt(groupId)
+            lesson.groups.push({
+              id: id,
+              name: groupName,
+              // subgroup: subgroup,
+            })
+            schedule.groups[id] = groupName
+            if (lesson.subgroup && subgroup && lesson.subgroup !== subgroup) {
+              lesson.subgroup = -1
+            }
+            lesson.subgroup ??= subgroup
+          }
+        })
+
+        const subgroup = parseInt(lessonElement.find(".schedule__groups span").first().text().trim().at(-1) || "0")
+        lesson.subgroup = subgroup ? subgroup : null
+
+        const locationRaw = lessonElement.find(".schedule__place").text().trim()
+        if (locationRaw.toLowerCase() !== "online") {
+          const [room, building] = locationRaw.split("-").map((s) => s.trim())
+          lesson.building = building
+          lesson.room = room
+          lesson.isOnline = false
+        }
+
+        parsedLessons.push(lesson)
       })
 
-      if (lesson.subgroup === -1) {
-        lesson.subgroup = null
+      const [primaryLesson, ...alternativeLessons] = parsedLessons
+      if (primaryLesson) {
+        primaryLesson.alts.push(...alternativeLessons)
+        day.lessons.push(primaryLesson)
       }
-
-      const locationRaw = lessonElement.find(".schedule__place").text().trim()
-      if (locationRaw.toLowerCase() !== "online") {
-        const [building, room] = locationRaw.split("-").map((s) => s.trim())
-        lesson.building = building
-        lesson.room = room
-        lesson.isOnline = false
-      }
-
-      day.lessons.push(lesson)
     }
     if (day.beginTime.getTime() > day.endTime.getTime()) {
       day.beginTime = getLessonDate(schedule.week, dayIndex + 1)
@@ -223,6 +261,10 @@ export async function getTeacherWeekFromSsauRasp({
   if (req.status !== 200) {
     return err(new Error(`Failed to fetch data from SSAU RASP: ${req.status}`))
   }
+  log.debug(
+    `Fetched schedule for teacher ${staffId} for week ${selectedWeek} from ssau.ru/rasp in ${Date.now() - startTime}ms`,
+    { tag: "rasp" },
+  )
   const page = req.data
   const $ = cheerio.load(page)
   const schedule = parseSsauRaspTimetableCard(page)
@@ -241,12 +283,64 @@ export async function getTeacherWeekFromSsauRasp({
   })
   const endTime = Date.now()
   log.debug(
-    `Fetched schedule for teacher ${staffId} for week ${selectedWeek} from ssau.ru/rasp in ${endTime - startTime}ms`,
+    `Parsed schedule for teacher ${staffId} for week ${selectedWeek} from ssau.ru/rasp in ${endTime - startTime}ms`,
     { tag: "rasp" },
   )
   return schedule
 }
 
-export async function getGroupWeekFromSsauRasp({}) {
-  return new Error("Not implemented")
+export async function getGroupWeekFromSsauRasp({
+  groupId,
+  selectedWeek,
+}: {
+  groupId: number
+  selectedWeek: number
+}) {
+  log.debug(
+    `Fetching schedule for group ${groupId} for week ${selectedWeek} from ssau.ru/rasp`,
+    { tag: "rasp" },
+  )
+  const startTime = Date.now()
+  const req = await axios.get<string>(`https://ssau.ru/rasp`, {
+    params: { groupId, selectedWeek },
+    validateStatus: () => true,
+  })
+  if (req.status === 404) {
+    return err("Group not found")
+  }
+  if (req.status !== 200) {
+    return err(new Error(`Failed to fetch data from SSAU RASP: ${req.status}`))
+  }
+  log.debug(
+    `Fetched schedule for group ${groupId} for week ${selectedWeek} from ssau.ru/rasp in ${Date.now() - startTime}ms`,
+    { tag: "rasp" },
+  )
+
+  const $ = cheerio.load(req.data)
+  const schedule = parseSsauRaspTimetableCard(req.data)
+  if (schedule.isErr()) {
+    return err(schedule.error)
+  }
+
+  const groupName = $(".info-block__title").text().trim()
+  if (groupName) {
+    schedule.value.groups[groupId] = groupName
+    const group = { id: groupId, name: groupName }
+    const addGroupToLesson = (lesson: RaspLesson) => {
+      if (!lesson.groups.some((lessonGroup) => lessonGroup.id === groupId)) {
+        lesson.groups.push(group)
+      }
+      lesson.alts.forEach(addGroupToLesson)
+    }
+    schedule.value.days.forEach((day) => {
+      day.lessons.forEach(addGroupToLesson)
+    })
+  }
+
+  const endTime = Date.now()
+  log.debug(
+    `Parsed schedule for group ${groupId} for week ${selectedWeek} from ssau.ru/rasp in ${endTime - startTime}ms`,
+    { tag: "rasp" },
+  )
+  return schedule
 }
