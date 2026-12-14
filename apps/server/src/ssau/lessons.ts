@@ -124,10 +124,6 @@ async function updateWeekFromRasp(
 ) {
   const now = new Date()
   const someoneElsesGroup = opts?.groupId && opts.groupId !== user.groupId
-  if (someoneElsesGroup)
-    throw new Error(
-      "Updating groups that don't belong to the user is no longer supported",
-    )
   if (week.year !== getCurrentYearId())
     throw new Error("Unable to request Rasp update for a different year")
   const weekNumber = week.number
@@ -193,7 +189,8 @@ async function updateWeekFromRasp(
           name: "Unknown",
         }
         if (!updatedTeachers.includes(teacher.id)) {
-          await ensureTeacherExists(teacher, { noUpdate: true })
+          const res = await ensureTeacherExists(teacher, { noUpdate: true })
+          teacher.id = res.id
           updatedTeachers.push(teacher.id)
         }
 
@@ -206,6 +203,9 @@ async function updateWeekFromRasp(
             lesson.type,
           ]), 32
         ))
+        if (["Военная подготовка", "Военная кафедра"].includes(lesson.discipline)) {
+          lesson.type = LessonType.Military
+        }
         const lessonInfo = {
           ssauId: null,
           infoId,
@@ -226,18 +226,16 @@ async function updateWeekFromRasp(
           validUntil: lessonValidUntilDate,
           week: { connect: { id: week.id } },
         }
-        if (["Военная подготовка", "Военная кафедра"].includes(lessonInfo.discipline)) {
-          lessonInfo.type = LessonType.Military
-        }
         const { week: lessonWeek, ...lessonData } = lessonInfo
         const updatedLesson = await db.lesson.upsert({
           where: {
-            discipline_type_weekNumber_weekday_dayTimeSlot: {
+            discipline_type_weekNumber_weekday_dayTimeSlot_teacherId: {
               discipline,
               type: lesson.type,
               weekNumber: day.week,
               weekday: day.weekday,
               dayTimeSlot: lesson.dayTimeSlot,
+              teacherId: teacher.id
             },
           },
           create: {
@@ -248,7 +246,7 @@ async function updateWeekFromRasp(
           update: {
             ...lessonData,
             week: lessonWeek,
-            groups: { connect: groups.map(({ id }) => ({ id })) },
+            groups: { set: groups.map(({ id }) => ({ id })) },
           },
         })
         updatedLessons.push(updatedLesson)
@@ -404,7 +402,6 @@ async function updateWeekFromLk(user: User, week: WeekObject, opts?: { groupId?:
   const updatedGroups: number[] = []
   const updatedFlows: number[] = []
   const updatedLessons: Lesson[] = []
-  const lessonsInThisWeek: number[] = []
 
   log.debug("Updating lessons", { user: user.id, tag: opts?.loggingTag })
   //console.log("KNOWN", knownLessons);
@@ -502,19 +499,20 @@ async function updateWeekFromLk(user: User, week: WeekObject, opts?: { groupId?:
                 },
               },
             }
-            : undefined, // Current week is handled separately with lessonsInThisWeek
+            : { connect: { id: week.id } },
       }
       const lesson = Object.assign({}, weekInfo, info)
 
       const { groups, ...obj } = lesson
       const updatedLesson = await db.lesson.upsert({
         where: {
-          discipline_type_weekNumber_weekday_dayTimeSlot: {
+          discipline_type_weekNumber_weekday_dayTimeSlot_teacherId: {
             discipline: lesson.discipline,
             type: lesson.type,
             weekNumber: lesson.weekNumber,
             weekday: lesson.weekday,
-            dayTimeSlot: lesson.dayTimeSlot
+            dayTimeSlot: lesson.dayTimeSlot,
+            teacherId: lesson.teacherId
           }
         },
         create: Object.assign({}, obj, { groups: { connect: groups } }),
@@ -522,7 +520,6 @@ async function updateWeekFromLk(user: User, week: WeekObject, opts?: { groupId?:
       })
 
       updatedLessons.push(updatedLesson)
-      if (lesson.weekNumber === week.number) lessonsInThisWeek.push(lesson.ssauId)
     }
   }
   //#endregion
@@ -625,19 +622,20 @@ async function updateWeekFromLk(user: User, week: WeekObject, opts?: { groupId?:
                   },
                 },
               }
-              : undefined, // Current week is handled separately with lessonsInThisWeek
+              : { connect: { id: week.id } },
         }
         const lesson = Object.assign({}, individualInfo, info)
 
         const { flows, ...obj } = lesson
         const updatedLesson = await db.lesson.upsert({
           where: {
-            discipline_type_weekNumber_weekday_dayTimeSlot: {
+            discipline_type_weekNumber_weekday_dayTimeSlot_teacherId: {
               discipline: lesson.discipline,
               type: lesson.type,
               weekNumber: lesson.weekNumber,
               weekday: lesson.weekday,
-              dayTimeSlot: lesson.dayTimeSlot
+              dayTimeSlot: lesson.dayTimeSlot,
+              teacherId: lesson.teacherId
             }
           },
           create: Object.assign({}, obj, { flows: { connect: flows } }),
@@ -645,7 +643,6 @@ async function updateWeekFromLk(user: User, week: WeekObject, opts?: { groupId?:
         })
 
         updatedLessons.push(updatedLesson)
-        if (lesson.weekNumber === week.number) lessonsInThisWeek.push(lesson.ssauId)
       }
     }
   } else {
@@ -659,11 +656,6 @@ async function updateWeekFromLk(user: User, week: WeekObject, opts?: { groupId?:
   await db.week.update({
     where: { id: week.id },
     data: {
-      // lessons: {
-      //   set: lessonsInThisWeek.map((ssauId) => {
-      //     return { ssauId }
-      //   }),
-      // },
       updatedAt: now,
       cachedUntil: now,
     },
@@ -674,6 +666,9 @@ async function updateWeekFromLk(user: User, week: WeekObject, opts?: { groupId?:
       `Also updating common week for ${week.groupId}/${week.year}/${week.number}`,
       { user: user.id, tag: opts?.loggingTag },
     )
+    const lessonsForThisWeek = updatedLessons
+      .filter((lesson) => lesson.weekNumber === week.number)
+      .map((lesson) => ({ id: lesson.id }))
     await db.week.upsert({
       where: {
         owner_groupId_year_number: {
@@ -688,19 +683,11 @@ async function updateWeekFromLk(user: User, week: WeekObject, opts?: { groupId?:
         groupId: week.groupId,
         year: week.year,
         number: week.number,
-        // lessons: {
-        //   connect: lessonsInThisWeek.map((ssauId) => {
-        //     return { ssauId }
-        //   }),
-        // },
+        lessons: { connect: lessonsForThisWeek },
         updatedAt: now,
       },
       update: {
-        // lessons: {
-        //   set: lessonsInThisWeek.map((ssauId) => {
-        //     return { ssauId }
-        //   }),
-        // },
+        lessons: { connect: lessonsForThisWeek },
         updatedAt: now,
       },
     })

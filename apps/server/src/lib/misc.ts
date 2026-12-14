@@ -63,7 +63,7 @@ export async function ensureTeacherExists(
     shortname: getPersonShortname(teacher.name),
     state: teacher.state ?? undefined,
   }
-  await db.teacher.upsert({
+  return await db.teacher.upsert({
     where: { id: teacher.id },
     update: opts.noUpdate ? {} : data,
     create: {

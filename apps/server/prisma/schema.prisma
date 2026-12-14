@@ -140,7 +140,7 @@ model Lesson {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt()
 
-  @@unique([discipline, type, weekNumber, weekday, dayTimeSlot])
+  @@unique([discipline, type, weekNumber, weekday, dayTimeSlot, teacherId])
 }
 
 model User {
