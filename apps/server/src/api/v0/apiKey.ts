@@ -1,6 +1,7 @@
 import { db } from "@/server/db"
 import type { WithAuth } from "./auth"
 import { createApiKeyAndStore, validateApiKey } from "@/server/lib/apiKey"
+import { rateLimit } from "@/server/lib/rateLimit"
 import Elysia from "elysia"
 import z from "zod"
 
@@ -26,7 +27,14 @@ export const app = new Elysia<"/key", WithAuth>({ prefix: "/key" })
     async ({ params }) => {
       return await validateApiKey({ key: params.key })
     },
-    { params: z.object({ key: z.string() }) },
+    {
+      params: z.object({ key: z.string() }),
+      beforeHandle: rateLimit({
+        bucket: "key-check",
+        limit: 20,
+        windowMs: 60_000,
+      }),
+    },
   )
   .get("/list", async ({ auth, status }) => {
     if (!auth) {

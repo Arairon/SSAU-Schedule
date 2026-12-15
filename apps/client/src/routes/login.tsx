@@ -298,7 +298,7 @@ function RouteComponent() {
               onClick={()=>handleCopy(`/start ${activeCode}`)}>
                 <div className="flex items-center justify-between text-xs text-slate-400">
                   <span>
-                    {deepLink ? "Или отправьте боту комманду" : "Отправьте боту комманду"}
+                    {deepLink ? "Или отправьте боту команду" : "Отправьте боту команду"}
                   </span>
                   {timeLeftStr && (
                     <span className="font-mono text-[11px] text-slate-400">

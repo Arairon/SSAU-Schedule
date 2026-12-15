@@ -5,6 +5,7 @@ import {
   issueRefreshTokenCookie,
 } from "@/server/lib/authCookie"
 import { createRefreshTokenFamily } from "@/server/lib/refreshToken"
+import { rateLimit } from "@/server/lib/rateLimit"
 import {
   consumeTgLoginCode,
   createTgLoginCode,
@@ -33,6 +34,11 @@ export const app = new Elysia({ prefix: "/tgLogin" })
       }
     },
     {
+      beforeHandle: rateLimit({
+        bucket: "tg-login-start",
+        limit: 20,
+        windowMs: 10 * 60_000,
+      }),
       detail: {
         description:
           "Creates a one-time login code. Send it to the bot as /start <code> to log in.",

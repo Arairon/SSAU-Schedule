@@ -98,8 +98,11 @@ const app = new Elysia()
       }
       return index
     }
-    const file = Bun.file(path.resolve(publicPath, url.slice(1)))
-    if (!(await file.exists())) {
+    const resolvedPath = path.resolve(publicPath, url.slice(1))
+    const file = resolvedPath.startsWith(publicPath + path.sep)
+      ? Bun.file(resolvedPath)
+      : null
+    if (!file || !(await file.exists())) {
       const index = Bun.file(path.resolve(publicPath, "index.html"))
       if (!(await index.exists())) {
         return status(404)

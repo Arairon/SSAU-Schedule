@@ -4,6 +4,7 @@ import { schedule } from "@/server/schedule/requests"
 import { stringBool } from "@/server/lib/misc"
 import { detectImageMimeType } from "@ssau-schedule/shared/utils"
 import { getYearIdFromRealYear } from "@ssau-schedule/shared/date"
+import { rateLimit } from "@/server/lib/rateLimit"
 import type { WithAuth } from "./auth"
 import Elysia from "elysia"
 import z from "zod"
@@ -60,6 +61,11 @@ export const app = new Elysia<"/schedule", WithAuth>({ prefix: "/schedule" })
       return timetable as TimetableWithDiff
     },
     {
+      beforeHandle: rateLimit({
+        bucket: "schedule",
+        limit: 60,
+        windowMs: 60_000,
+      }),
       query: z.object({
         week: z.coerce.number().optional().default(0),
         group: z.string().optional(),

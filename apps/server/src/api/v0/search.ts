@@ -2,6 +2,7 @@ import Elysia from "elysia"
 import z from "zod"
 
 import { findGroupsOrTeachersInSsau } from "@/server/ssau/search"
+import { rateLimit } from "@/server/lib/rateLimit"
 import type { WithAuth } from "./auth"
 
 export const app = new Elysia<"/search", WithAuth>({ prefix: "/search" })
@@ -18,6 +19,11 @@ export const app = new Elysia<"/search", WithAuth>({ prefix: "/search" })
       return await findGroupsOrTeachersInSsau(query.query)
     },
     {
+      beforeHandle: rateLimit({
+        bucket: "search",
+        limit: 30,
+        windowMs: 60_000,
+      }),
       query: z.object({
         query: z.string().min(1),
       }),
