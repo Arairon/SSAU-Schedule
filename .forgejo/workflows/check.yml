@@ -13,6 +13,26 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Diagnose bun install hang (temporary)
+        run: |
+          echo '--- proxy env in job container ---'
+          env | grep -iE '^(http_proxy|https_proxy|all_proxy|no_proxy)=' || echo '(no proxy vars)'
+          echo '--- resolv.conf ---'
+          cat /etc/resolv.conf
+          echo '--- DNS for registry.npmjs.org ---'
+          getent ahosts registry.npmjs.org | head -4
+          echo '--- curl IPv4 ---'
+          curl -4 -sS -o /dev/null -w '%{http_code} in %{time_total}s\n' --max-time 15 https://registry.npmjs.org/ || echo 'IPv4 FAILED'
+          echo '--- curl IPv6 ---'
+          curl -6 -sS -o /dev/null -w '%{http_code} in %{time_total}s\n' --max-time 15 https://registry.npmjs.org/ || echo 'IPv6 FAILED'
+          echo '--- bun raw fetch (isolates bun network stack) ---'
+          curl -fsSL https://bun.sh/install | bash -s "bun-v1.3.5" > /dev/null 2>&1
+          export PATH="$HOME/.bun/bin:$PATH"
+          bun --version
+          timeout 30 bun -e "const r = await fetch('https://registry.npmjs.org/bun'); console.log('bun fetch OK:', r.status)" || echo 'bun fetch HUNG or failed'
+          echo '--- bun install with verbose logging, capped at 120s ---'
+          timeout 120 bun install --frozen-lockfile --verbose 2>&1 | head -100 || true
+
       - name: Setup Bun
         run: curl -fsSL https://bun.sh/install | bash -s "bun-v1.3.5"
 
