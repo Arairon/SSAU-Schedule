@@ -3,13 +3,25 @@ import { env } from "@/server/env"
 import { validateApiKey } from "@/server/lib/apiKey"
 import log from "@/server/logger"
 import {
+  createRefreshTokenFamily,
+  hashRefreshTokenSecret,
+  parseRefreshToken,
+  revokeRefreshTokenFamily,
+  validateAndRotateRefreshToken,
+} from "@/server/lib/refreshToken"
+import {
   parse as tgParse,
   validate as tgValidate,
 } from "@tma.js/init-data-node"
 import Elysia from "elysia"
 import jwt, { type SignOptions } from "jsonwebtoken"
 import z from "zod"
-import { issueAccessTokenCookie } from "@/server/lib/authCookie"
+import {
+  clearAccessTokenCookie,
+  clearRefreshTokenCookie,
+  issueAccessTokenCookie,
+  issueRefreshTokenCookie,
+} from "@/server/lib/authCookie"
 
 export type AuthData = {
   userId: number
@@ -93,11 +105,43 @@ export const auth = new Elysia()
 
       // No access token or invalid access token, try refresh token
       if (refreshToken.value) {
-        // TODO: Refresh auth using refreshToken
-        // return { auth: refreshedAuthData };
-        log.error(
-          "refreshToken was passed, but is not implemented on server yer",
+        const result = await validateAndRotateRefreshToken(
+          refreshToken.value as string,
         )
+        switch (result.kind) {
+          case "ok": {
+            issueAccessToken(result.auth, "1h")
+            issueRefreshTokenCookie(
+              refreshToken,
+              result.token,
+              result.expiresAt,
+            )
+            return { auth: result.auth }
+          }
+          case "grace": {
+            // A parallel request won the rotation race within the grace
+            // window — mint an access token only, the winner delivers the
+            // fresh refresh cookie.
+            issueAccessToken(result.auth, "1h")
+            return { auth: result.auth }
+          }
+          case "reuse": {
+            // Rotated token presented outside the grace window — treat as
+            // theft and revoke the whole session family.
+            log.warn(
+              `Refresh token reuse detected, revoking family ${result.familyId}`,
+              { user: "auth" },
+            )
+            await revokeRefreshTokenFamily(result.familyId)
+            clearRefreshTokenCookie(refreshToken)
+            clearAccessTokenCookie(accessToken)
+            break
+          }
+          case "invalid": {
+            clearRefreshTokenCookie(refreshToken)
+            break
+          }
+        }
       }
 
       if (!headers.authorization) {
@@ -141,7 +185,14 @@ export const auth = new Elysia()
               tgId: user.tgId.toString(),
             }
             issueAccessToken(auth, "1h")
-            // Not using refreshTokens for tma auth
+            // Issue a refresh token so the session survives past initData /
+            // access-token expiry (browser and long-lived Mini App sessions).
+            const refresh = await createRefreshTokenFamily(user.id)
+            issueRefreshTokenCookie(
+              refreshToken,
+              refresh.token,
+              refresh.row.expiresAt,
+            )
             return { auth }
           } catch (e) {
             set.headers["authorization-error"] = JSON.stringify(e)
@@ -202,4 +253,21 @@ export const auth = new Elysia()
       : null
     const user = redactUser(dbUser)
     return { auth, error: set.headers["authorization-error"], user }
+  })
+  .post("/auth/logout", async ({ cookie: { accessToken, refreshToken } }) => {
+    // No auth required: the refresh cookie itself is the proof of session.
+    // Revoke the whole rotation family so no outstanding rotated token
+    // survives the logout.
+    const parsed = parseRefreshToken(refreshToken.value as string)
+    if (parsed) {
+      const token = await db.userRefreshToken.findUnique({
+        where: { publicPart: parsed.publicPart },
+      })
+      if (token?.tokenHash === hashRefreshTokenSecret(parsed.secret)) {
+        await revokeRefreshTokenFamily(token.familyId)
+      }
+    }
+    clearAccessTokenCookie(accessToken)
+    clearRefreshTokenCookie(refreshToken)
+    return { ok: true }
   })

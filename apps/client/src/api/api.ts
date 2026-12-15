@@ -91,6 +91,12 @@ export async function getCurrentUser() {
   return req.data?.user ?? null
 }
 
+export async function logout() {
+  // No auth header needed: the refresh cookie itself proves the session.
+  const req = await api.v0.auth.logout.post()
+  return req.status === 200
+}
+
 export type TgLoginStartResult = {
   code: string
   expiresIn: number

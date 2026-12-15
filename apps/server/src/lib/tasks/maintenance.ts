@@ -22,6 +22,15 @@ export async function dailyCleanup() {
       })
     ).count,
   )
+  results.push(
+    (
+      await db.userRefreshToken.deleteMany({
+        where: {
+          OR: [{ revokedAt: { lt: weekAgo } }, { expiresAt: { lt: weekAgo } }],
+        },
+      })
+    ).count,
+  )
   // results.push(
   //   (await db.userIcs.deleteMany({ where: { updatedAt: { lt: weekAgo } } }))
   //     .count,
@@ -35,7 +44,7 @@ export async function dailyCleanup() {
   //     .count,
   // )
 
-  log.info(`Cleanup complete: ${results.join(", ")} (im, msg)`, {
+  log.info(`Cleanup complete: ${results.join(", ")} (im, msg, rt)`, {
     user: "dailyCleanup",
   })
 }

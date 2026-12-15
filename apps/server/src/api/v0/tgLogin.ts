@@ -1,6 +1,10 @@
 import { db } from "@/server/db"
 import log from "@/server/logger"
-import { issueAccessTokenCookie } from "@/server/lib/authCookie"
+import {
+  issueAccessTokenCookie,
+  issueRefreshTokenCookie,
+} from "@/server/lib/authCookie"
+import { createRefreshTokenFamily } from "@/server/lib/refreshToken"
 import {
   consumeTgLoginCode,
   createTgLoginCode,
@@ -37,7 +41,7 @@ export const app = new Elysia({ prefix: "/tgLogin" })
   )
   .get(
     "/poll/:code",
-    async ({ params, status, cookie: { accessToken } }) => {
+    async ({ params, status, cookie: { accessToken, refreshToken } }) => {
       const res = consumeTgLoginCode(params.code)
       if (res.status === "gone") {
         return status(410, "Login code expired or already used")
@@ -54,6 +58,12 @@ export const app = new Elysia({ prefix: "/tgLogin" })
         tgId: dbUser.tgId.toString(),
       }
       issueAccessTokenCookie(accessToken, auth, "1h")
+      const refresh = await createRefreshTokenFamily(dbUser.id)
+      issueRefreshTokenCookie(
+        refreshToken,
+        refresh.token,
+        refresh.row.expiresAt,
+      )
       log.info("User logged in to the webapp via a telegram login code", {
         tag: "auth",
         user: auth.tgId,

@@ -78,6 +78,12 @@ export const useAuthState = create<AuthData>((set) => ({
   reset: () => set({ user: null, error: "", isLoading: true }),
 }))
 
+/** Drop the cached user and reset the auth store (e.g. on logout). */
+export function clearAuthCache() {
+  localStorage.removeItem(USER_CACHE_KEY)
+  useAuthState.getState().reset()
+}
+
 export default function useAuth() {
   const { isLoading, user, error, setUserInfo, setIsLoading, setError } =
     useAuthState()
