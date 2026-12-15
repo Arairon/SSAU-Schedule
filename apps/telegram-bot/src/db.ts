@@ -51,6 +51,22 @@ export const db = {
         setStateToggleValue("state-admin-forwardRepliesToDms", value)
       },
     },
+    flags: {
+      get webappEnabled(): boolean {
+        return getStateToggleValue("state-flags-webappEnabled")
+      },
+      set webappEnabled(value: boolean) {
+        setStateToggleValue("state-flags-webappEnabled", value)
+      },
+      // Allows the '/app idontcare' preview bypass only; has no effect on
+      // the '/start [code]' webapp login flow.
+      get webappPreviewEnabled(): boolean {
+        return getStateToggleValue("state-flags-webappPreviewEnabled")
+      },
+      set webappPreviewEnabled(value: boolean) {
+        setStateToggleValue("state-flags-webappPreviewEnabled", value)
+      },
+    },
   }
 }
 

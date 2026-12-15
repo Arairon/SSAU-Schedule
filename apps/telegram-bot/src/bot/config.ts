@@ -20,9 +20,9 @@ export const configCommands = new CommandGroup<Context>()
 export async function initConfig(bot: Bot<Context>) {
   const commands = configCommands
 
-  commands.command("config", "Продвинутые настройки", async (ctx) => {
-    if (!ctx.from || !ctx.message) return
-    if (ctx.chat.type !== "private") return
+  commands.command("config", "Продвинутые настройки", async (ctx, next) => {
+    if (!ctx.from || !ctx.message) return next()
+    if (ctx.chat.type !== "private") return next()
     const args = ctx.message.text.trim().split(" ")
     args.shift() // remove command
     const user = await getUser(ctx, { required: true })

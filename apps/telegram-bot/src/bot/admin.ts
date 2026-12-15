@@ -29,9 +29,9 @@ export const adminCommands = new CommandGroup<Context>()
 export async function initAdmin(bot: Bot<Context>) {
   const commands = adminCommands
 
-  commands.command("runtask", "Runs a specific task", async (ctx) => {
-    if (!ctx.from || !ctx.message) return
-    if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return
+  commands.command("runtask", "Runs a specific task", async (ctx, next) => {
+    if (!ctx.from || !ctx.message) return next()
+    if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return next()
     const args = ctx.message.text.split(" ")
     args.shift()
     const arg = args[0]?.trim().toLowerCase()
@@ -111,9 +111,9 @@ export async function initAdmin(bot: Bot<Context>) {
   commands.command(
     "invalidate",
     "Invalidates various cached info",
-    async (ctx) => {
-      if (!ctx.from || !ctx.message) return
-      if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return
+    async (ctx, next) => {
+      if (!ctx.from || !ctx.message) return next()
+      if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return next()
       const args = ctx.message.text.split(" ")
       args.shift()
       const arg = args[0]?.trim().toLowerCase()
@@ -182,8 +182,8 @@ export async function initAdmin(bot: Bot<Context>) {
   )
 
   // debug command used to test error handling
-  commands.command("suicide", "Calls `throw` to test error handling", (ctx) => {
-    if (!ctx.from || !ctx.message) return
+  commands.command("suicide", "Calls `throw` to test error handling", (ctx, next) => {
+    if (!ctx.from || !ctx.message) return next()
     if (ctx.from.id === env.SCHED_BOT_ADMIN_TGID) throw new Error("Well, fuck")
     else
       return ctx.reply(
@@ -195,9 +195,9 @@ export async function initAdmin(bot: Bot<Context>) {
   commands.command(
     "broadcasttest",
     '"Broadcasts" the message back to sender',
-    async (ctx) => {
-      if (!ctx.from || !ctx.message) return
-      if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return
+    async (ctx, next) => {
+      if (!ctx.from || !ctx.message) return next()
+      if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return next()
       const text = ctx.message.text.slice(14).trimStart()
       if (!text)
         return ctx.reply("Получено пустое сообщение. Отправка отменена")
@@ -223,9 +223,9 @@ export async function initAdmin(bot: Bot<Context>) {
   commands.command(
     "broadcast",
     "Broadcasts the message to all bot users",
-    async (ctx) => {
-      if (!ctx.from || !ctx.message) return
-      if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return
+    async (ctx, next) => {
+      if (!ctx.from || !ctx.message) return next()
+      if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return next()
       const text = ctx.message.text.slice(10).trimStart()
       if (!text)
         return ctx.reply("Получено пустое сообщение. Отправка отменена")
@@ -261,9 +261,9 @@ export async function initAdmin(bot: Bot<Context>) {
     },
   )
 
-  commands.command("whois", "Returns information about a user", async (ctx) => {
-    if (!ctx.from || !ctx.message) return
-    if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return
+  commands.command("whois", "Returns information about a user", async (ctx, next) => {
+    if (!ctx.from || !ctx.message) return next()
+    if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return next()
 
     const argument = ctx.message.text.split(/\s+/, 2)[1]?.trim()
     if (!argument)
@@ -285,9 +285,9 @@ export async function initAdmin(bot: Bot<Context>) {
     })
   })
 
-  commands.command("msg", "Sends a message to a Telegram user", async (ctx) => {
-    if (!ctx.from || !ctx.message) return
-    if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return
+  commands.command("msg", "Sends a message to a Telegram user", async (ctx, next) => {
+    if (!ctx.from || !ctx.message) return next()
+    if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return next()
 
     const match = /^\/msg\s+(\d+)\s+([\s\S]+)$/.exec(ctx.message.text)
     if (!match) return ctx.reply("Использование: /msg [tgid] [text]")
@@ -300,8 +300,8 @@ export async function initAdmin(bot: Bot<Context>) {
   commands.command(
     "stats",
     "Returns various info about user/bot",
-    async (ctx) => {
-      if (!ctx.from || !ctx.message) return
+    async (ctx, next) => {
+      if (!ctx.from || !ctx.message) return next()
       const user = await getUser(ctx, { required: true })
       if (!user) return
       if (ctx.message.text.includes("admin")) {
@@ -335,8 +335,8 @@ ${user.authCookie
     },
   )
 
-  commands.command("version", "Returns bot version info", async (ctx) => {
-    if (!ctx.from || !ctx.message) return
+  commands.command("version", "Returns bot version info", async (ctx, next) => {
+    if (!ctx.from || !ctx.message) return next()
     const serverVersionInfo = await api.version
       .get({
         headers: {
@@ -361,16 +361,34 @@ ${serverVersion}
     "state",
   ] as const
   type AllowedAdminCmd = (typeof allowedAdminCmds)[number]
-  function isAdminStateKey(key: string): key is keyof typeof state.admin {
-    return Object.hasOwn(state.admin, key)
+  // Resolves a dotted state path (e.g. "flags.webappEnabled", "admin.forwardDms")
+  // to the leaf property, keeping getter/setter behavior intact.
+  function getStateEntry(path: string) {
+    const segments = path.split(".")
+    const key = segments.pop()
+    if (!key) return undefined
+    let current: unknown = state
+    for (const segment of segments) {
+      if (typeof current !== "object" || current === null) return undefined
+      current = (current as Record<string, unknown>)[segment]
+    }
+    if (typeof current !== "object" || current === null) return undefined
+    const entry = current as Record<string, unknown>
+    if (!Object.hasOwn(entry, key)) return undefined
+    return {
+      get: () => entry[key],
+      set: (value: unknown) => {
+        entry[key] = value
+      },
+    }
   }
   function isAllowedAdminCmd(cmd: string): cmd is AllowedAdminCmd {
     return allowedAdminCmds.some((allowed) => allowed === cmd)
   }
 
-  commands.command("admin", "Various admin utils", async (ctx) => {
-    if (!ctx.from || !ctx.message) return
-    if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return
+  commands.command("admin", "Various admin utils", async (ctx, next) => {
+    if (!ctx.from || !ctx.message) return next()
+    if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return next()
 
     const [cmd, ...args] = ctx.match.split(" ")
     if (!isAllowedAdminCmd(cmd)) {
@@ -378,11 +396,12 @@ ${serverVersion}
     }
     switch (cmd) {
       case "state": {
-        if (isAdminStateKey(args[0])) {
+        const entry = args[0] ? getStateEntry(args[0]) : undefined
+        if (entry) {
           if (args[1]) {
-            state.admin[args[0]] = ["true", "1"].includes(args[1].toLowerCase())
+            entry.set(["true", "1"].includes(args[1].toLowerCase()))
           }
-          return ctx.reply(`<pre>${args[0]} = ${state.admin[args[0]]}</pre>`, { parse_mode: "HTML" })
+          return ctx.reply(`<pre>${args[0]} = ${String(entry.get())}</pre>`, { parse_mode: "HTML" })
         }
         return ctx.reply("<pre>" + JSON.stringify(state, null, 2) + "</pre>", { parse_mode: "HTML" })
       }

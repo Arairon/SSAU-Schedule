@@ -7,6 +7,7 @@ import log from "@/bot/logger"
 import { getDefaultSession } from "."
 import { api } from "@/bot/serverClient"
 import { getUser } from "./misc"
+import { state } from "../db"
 
 async function reset(_ctx: Context, userId: number) {
   const user = await api.user
@@ -80,7 +81,7 @@ async function claimWebappLoginCode(ctx: Context, userId: number, code: string) 
   }
   if (res.status === 200) {
     return ctx.reply(
-      `✅ Код подтверждён! Веб приложение в вашем браузере скоро авторизуется автоматически.\nЕсли этого не произошло - сгенерируйте новый код на сайте.`,
+      `✅ Код подтверждён!\nЕсли ничего не произошло - сгенерируйте новый код на сайте или используйте /app.`,
       { link_preview_options: { is_disabled: true } },
     )
   }
@@ -92,8 +93,8 @@ async function claimWebappLoginCode(ctx: Context, userId: number, code: string) 
 export async function initAccount(bot: Bot<Context>) {
   const commands = accountCommands
 
-  commands.command("start", "Начало/Сброс работы с ботом", async (ctx) => {
-    if (ctx.chat.type !== "private") return
+  commands.command("start", "Начало/Сброс работы с ботом", async (ctx, next) => {
+    if (ctx.chat.type !== "private") return next()
     const userId = ctx.from?.id
     if (!userId) {
       return ctx.reply(`У вас нет ID пользователя. <i>Что вы такое..?</i>`, {
@@ -101,7 +102,12 @@ export async function initAccount(bot: Bot<Context>) {
       })
     }
     const payload = extractStartPayload(ctx)
-    if (payload) return claimWebappLoginCode(ctx, userId, payload)
+    if (payload) {
+      if (!state.flags.webappEnabled) {
+        return ctx.reply("Веб приложение сейчас отключено.")
+      }
+      return claimWebappLoginCode(ctx, userId, payload)
+    }
     return start(ctx, userId)
   })
 
@@ -132,9 +138,9 @@ export async function initAccount(bot: Bot<Context>) {
     return reset(ctx, ctx.from.id).then(() => start(ctx, ctx.from.id))
   })
 
-  commands.command("login", "Вход в личный кабинет", async (ctx) => {
-    if (!ctx.from) return
-    if (ctx.chat.type !== "private") return
+  commands.command("login", "Вход в личный кабинет", async (ctx, next) => {
+    if (!ctx.from) return next()
+    if (ctx.chat.type !== "private") return next()
     const user = await getUser(ctx)
     if (user === false) return // getUser уже отправил сообщение об ошибке
     if (user) {
@@ -172,8 +178,8 @@ ${user.authCookie ? "" : "\nУ вас слетела сессия. Пробуе�
     return ctx.conversation.enter("LK_LOGIN")
   })
 
-  commands.command("logout", "Выход из личного кабинета", async (ctx) => {
-    if (ctx.chat.type !== "private") return
+  commands.command("logout", "Выход из личного кабинета", async (ctx, next) => {
+    if (ctx.chat.type !== "private") return next()
     if (!ctx.from) {
       return ctx.reply(`У вас нет ID пользователя. <i>Что вы такое..?</i>`, {
         parse_mode: "HTML",
@@ -193,8 +199,8 @@ ${user.authCookie ? "" : "\nУ вас слетела сессия. Пробуе�
     )
   })
 
-  commands.command("ics", "Ссылка на календарь ics", async (ctx) => {
-    if (ctx.chat.type !== "private") return
+  commands.command("ics", "Ссылка на календарь ics", async (ctx, next) => {
+    if (ctx.chat.type !== "private") return next()
     if (!ctx.from) {
       return ctx.reply(`У вас нет ID пользователя. <i>Что вы такое..?</i>`, {
         parse_mode: "HTML",
@@ -229,8 +235,8 @@ https://${env.SCHED_SERVER_DOMAIN}/api/v0/ics/${cal.uuid}
     )
   })
 
-  commands.command("help", "Информация о боте", async (ctx) => {
-    if (ctx.chat.type !== "private") return
+  commands.command("help", "Информация о боте", async (ctx, next) => {
+    if (ctx.chat.type !== "private") return next()
     const user = await getUser(ctx)
     const isGroupSet = user && user.groupId
 
@@ -242,11 +248,10 @@ https://${env.SCHED_SERVER_DOMAIN}/api/v0/ics/${cal.uuid}
 Просто получить интересующее расписание можно написав номер группы или фамилию преподавателя в чат.
 Долго листать до искомой недели? Просто отправьте номер недели в чат и бот пролистает всё за вас.
 
-${
-  !isGroupSet
-    ? `Почти все следующие пункты применимы только если вы настроили группу в /options, настоятельно рекомендую это сделать :]`
-    : "Все настройки можно изменить через /options"
-}
+${!isGroupSet
+        ? `Почти все следующие пункты применимы только если вы настроили группу в /options, настоятельно рекомендую это сделать :]`
+        : "Все настройки можно изменить через /options"
+      }
 
 Список команд:
 /login - Вход в ЛК, позволяет получать информацию о ИОТах 
@@ -272,10 +277,16 @@ ${env.SCHED_BOT_ADMIN_CONTACT !== "@arairon" ? `Администратор бо�
 
   commands.command("app", "Переход в веб приложение", async (ctx) => {
     void ctx.deleteMessage()
-    if (
-      env.NODE_ENV !== "development" &&
-      !(ctx.message?.text.includes("idontcare"))
-    ) {
+    const previewRequested = ctx.message?.text.includes("idontcare") ?? false
+    // webappPreviewEnabled opens only the '/app idontcare' preview;
+    // the '/start [code]' login flow stays gated on webappEnabled alone.
+    const allowed =
+      state.flags.webappEnabled ||
+      (state.flags.webappPreviewEnabled && previewRequested)
+    if (!allowed) {
+      return ctx.reply("Веб приложение сейчас отключено.")
+    }
+    if (env.NODE_ENV !== "development" && !previewRequested) {
       return ctx.reply(
         "Веб приложение всё ещё в разработке. Очень надеюсь что скоро смогу его выпустить, но на данный момент оно слишком сырое. Простите :D",
       )

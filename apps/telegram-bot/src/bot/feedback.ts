@@ -10,9 +10,9 @@ export const feedbackCommands = new CommandGroup<Context>()
 export async function initFeedback(bot: Bot<Context>) {
   const commands = feedbackCommands
 
-  commands.command("bug", "Сообщить об ошибке", async (ctx) => {
+  commands.command("bug", "Сообщить об ошибке", async (ctx, next) => {
     const user = ctx.from
-    if (!user) return
+    if (!user) return next()
 
     const { data, error } = await api.tasks.scheduleMessages.post([
       {
@@ -63,9 +63,9 @@ Time: ${new Date().toISOString()}
     )
   })
 
-  bot.callbackQuery("bugReportCancel", async (ctx) => {
+  bot.callbackQuery("bugReportCancel", async (ctx, next) => {
     const msg = ctx.callbackQuery.message
-    if (!msg) return
+    if (!msg) return next()
 
     log.info(`User has CANCELLED the bug report`, {
       user: ctx.from.id,
@@ -88,9 +88,9 @@ Time: ${new Date().toISOString()}
     return ctx.answerCallbackQuery()
   })
 
-  bot.callbackQuery("bugReportDontNotify", async (ctx) => {
+  bot.callbackQuery("bugReportDontNotify", async (ctx, next) => {
     const msg = ctx.callbackQuery.message
-    if (!msg) return
+    if (!msg) return next()
 
     log.info(`User has asked to NOT be notified`, {
       user: ctx.from.id,
@@ -109,9 +109,9 @@ Time: ${new Date().toISOString()}
     return ctx.answerCallbackQuery()
   })
 
-  bot.callbackQuery("bugReportNotify", async (ctx) => {
+  bot.callbackQuery("bugReportNotify", async (ctx, next) => {
     const msg = ctx.callbackQuery.message
-    if (!msg) return
+    if (!msg) return next()
 
     log.info(`User has asked to be notified`, {
       user: ctx.from.id,

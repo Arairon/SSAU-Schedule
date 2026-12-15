@@ -66,8 +66,8 @@ export const scheduleCommands = new CommandGroup<Context>()
 export async function initSchedule(bot: Bot<Context>) {
   const commands = scheduleCommands
 
-  commands.command("schedule", "Расписание", async (ctx) => {
-    if (!ctx.from || !ctx.message) return
+  commands.command("schedule", "Расписание", async (ctx, next) => {
+    if (!ctx.from || !ctx.message) return next()
     ctx.session.scheduleViewer = {
       chatId: ctx.chat.id,
       message: 0,
@@ -151,8 +151,8 @@ export async function initSchedule(bot: Bot<Context>) {
 
   registerTextScheduleViews(bot, commands)
 
-  commands.command("ics", "Ссылка на календарь ics", async (ctx) => {
-    if (ctx.chat.type !== "private") return
+  commands.command("ics", "Ссылка на календарь ics", async (ctx, next) => {
+    if (ctx.chat.type !== "private") return next()
     if (!ctx.from) {
       return ctx.reply(`У вас нет ID пользователя. <i>Что вы такое..?</i>`, {
         parse_mode: "HTML",
