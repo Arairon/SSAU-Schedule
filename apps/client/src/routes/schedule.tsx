@@ -2,18 +2,11 @@ import { createFileRoute, redirect } from "@tanstack/react-router"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { getWeekFromDate } from "@ssau-schedule/shared/date"
 import { useEffect, useState } from "react"
-import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  LoaderCircleIcon,
-  SearchIcon,
-  SlidersHorizontalIcon,
-  TriangleAlertIcon,
-} from "lucide-react"
+import { LoaderCircleIcon, TriangleAlertIcon } from "lucide-react"
 import { toast } from "sonner"
-import { Button } from "@/client/components/ui/button"
 import { getSchedule } from "@/client/api/api"
 import ScheduleViewer from "@/client/components/ScheduleViewer"
+import ScheduleViewerControls from "@/client/components/ScheduleViewerControls"
 import ScheduleViewerWithEditor from "@/client/components/ScheduleViewerWithEditor"
 import useAuth, { useAuthState } from "@/client/hooks/useAuth"
 
@@ -127,41 +120,13 @@ function Schedule() {
 
   return (
     <main className="flex flex-1 flex-col items-center justify-stretch bg-slate-800 py-2 text-center text-xl text-white sm:px-2 sm:text-2xl">
-      <div className="flex flex-row items-center justify-between gap-4 self-stretch px-2 sm:justify-evenly">
-        <div className="flex flex-1 flex-row justify-start gap-1">
-          <Button
-            className="min-w-16 grow"
-            onClick={() => setWeekNumber(weekNumber - 1)}
-          >
-            <ArrowLeftIcon />{" "}
-            <span className="hidden truncate sm:block">Предыдущая</span>
-          </Button>
-          <Button
-            className="border-2"
-            onClick={() => toast("Not implemented yet")}
-          >
-            <SearchIcon />
-          </Button>
-        </div>
-
-        <a className="px-2">Неделя: {weekNumber}</a>
-
-        <div className="flex flex-1 flex-row justify-end gap-1">
-          <Button
-            className="border-2"
-            onClick={() => toast("Not implemented yet")}
-          >
-            <SlidersHorizontalIcon />
-          </Button>
-          <Button
-            className="min-w-16 grow"
-            onClick={() => setWeekNumber(weekNumber + 1)}
-          >
-            <span className="hidden truncate sm:block">Следующая</span>
-            <ArrowRightIcon />
-          </Button>
-        </div>
-      </div>
+      <ScheduleViewerControls
+        weekNumber={weekNumber}
+        onPrevWeek={() => setWeekNumber(weekNumber - 1)}
+        onNextWeek={() => setWeekNumber(weekNumber + 1)}
+        onSearch={() => toast("Not implemented yet")}
+        onOpenSettings={() => toast("Not implemented yet")}
+      />
       {getViewer()}
     </main>
   )
