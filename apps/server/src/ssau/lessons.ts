@@ -142,7 +142,7 @@ async function updateWeekFromRasp(
   }
   const data = res.value
 
-  const knownLessons = await getWeekLessons(user, weekNumber, undefined, {
+  const knownLessons = await getWeekLessons(user, weekNumber, week.groupId, {
     year: week.year,
     ignoreIet: true,
     ignorePreferences: true,
@@ -315,6 +315,7 @@ async function updateWeekFromRasp(
       infoId: { in: missingLessonsInfoId },
       id: { notIn: newLessons.map(({ id }) => id) },
       validUntil: { gt: now },
+      groups: { some: { id: week.groupId } }, // Don't invalidate other groups' lessons sharing the same infoId
     },
     data: { validUntil: now },
   })

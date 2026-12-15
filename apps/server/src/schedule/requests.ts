@@ -201,6 +201,11 @@ export async function getTimetable(
   const year = (opts?.year ?? 0) || getCurrentYearId()
   const groupId = opts?.groupId ?? user.groupId
 
+  if (opts?.forceUpdate) {
+    opts.ignoreCached = true
+    opts.ignoreUpdate = false
+  }
+
   if (!groupId) {
     log.error(`Groupless user @getWeekTimetable`, { user: user.id })
     void lk.updateUserInfo(user)
