@@ -15,7 +15,6 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as DebugRouteImport } from './routes/debug'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as LkLoginRouteImport } from './routes/lk.login'
-import { Route as DemoTanstackQueryRouteImport } from './routes/demo/tanstack-query'
 
 const TgWaitRoute = TgWaitRouteImport.update({
   id: '/tg-wait',
@@ -47,11 +46,6 @@ const LkLoginRoute = LkLoginRouteImport.update({
   path: '/lk/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const DemoTanstackQueryRoute = DemoTanstackQueryRouteImport.update({
-  id: '/demo/tanstack-query',
-  path: '/demo/tanstack-query',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -59,7 +53,6 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/schedule': typeof ScheduleRoute
   '/tg-wait': typeof TgWaitRoute
-  '/demo/tanstack-query': typeof DemoTanstackQueryRoute
   '/lk/login': typeof LkLoginRoute
 }
 export interface FileRoutesByTo {
@@ -68,7 +61,6 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/schedule': typeof ScheduleRoute
   '/tg-wait': typeof TgWaitRoute
-  '/demo/tanstack-query': typeof DemoTanstackQueryRoute
   '/lk/login': typeof LkLoginRoute
 }
 export interface FileRoutesById {
@@ -78,28 +70,13 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/schedule': typeof ScheduleRoute
   '/tg-wait': typeof TgWaitRoute
-  '/demo/tanstack-query': typeof DemoTanstackQueryRoute
   '/lk/login': typeof LkLoginRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths:
-    | '/'
-    | '/debug'
-    | '/login'
-    | '/schedule'
-    | '/tg-wait'
-    | '/demo/tanstack-query'
-    | '/lk/login'
+  fullPaths: '/' | '/debug' | '/login' | '/schedule' | '/tg-wait' | '/lk/login'
   fileRoutesByTo: FileRoutesByTo
-  to:
-    | '/'
-    | '/debug'
-    | '/login'
-    | '/schedule'
-    | '/tg-wait'
-    | '/demo/tanstack-query'
-    | '/lk/login'
+  to: '/' | '/debug' | '/login' | '/schedule' | '/tg-wait' | '/lk/login'
   id:
     | '__root__'
     | '/'
@@ -107,7 +84,6 @@ export interface FileRouteTypes {
     | '/login'
     | '/schedule'
     | '/tg-wait'
-    | '/demo/tanstack-query'
     | '/lk/login'
   fileRoutesById: FileRoutesById
 }
@@ -117,7 +93,6 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   ScheduleRoute: typeof ScheduleRoute
   TgWaitRoute: typeof TgWaitRoute
-  DemoTanstackQueryRoute: typeof DemoTanstackQueryRoute
   LkLoginRoute: typeof LkLoginRoute
 }
 
@@ -165,13 +140,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LkLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/demo/tanstack-query': {
-      id: '/demo/tanstack-query'
-      path: '/demo/tanstack-query'
-      fullPath: '/demo/tanstack-query'
-      preLoaderRoute: typeof DemoTanstackQueryRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
@@ -181,7 +149,6 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   ScheduleRoute: ScheduleRoute,
   TgWaitRoute: TgWaitRoute,
-  DemoTanstackQueryRoute: DemoTanstackQueryRoute,
   LkLoginRoute: LkLoginRoute,
 }
 export const routeTree = rootRouteImport

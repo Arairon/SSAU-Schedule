@@ -140,7 +140,7 @@ export default function ScheduleViewer({
                 (day.lessonCount === 0 ? " line-through" : "")
               }
             >
-              {WEEKDAYS[dayIndex + 1].short}
+              {WEEKDAYS[day.weekday]?.short ?? "__"}
             </button>
           )
         })}

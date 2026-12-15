@@ -104,7 +104,7 @@ export default function ScheduleViewerWithEditor({
   })
 
   const editCustomization = useMutation({
-    mutationKey: ["customLesson", "add"],
+    mutationKey: ["customLesson", "edit"],
     mutationFn: (data: Partial<CustomizationData>) => {
       const promise = editCustomLesson({
         customizationData: data as CustomizationDataPayload & { id: number },
@@ -131,9 +131,7 @@ export default function ScheduleViewerWithEditor({
   })
 
   function confirmEditCustomization() {
-    console.log("Confirm edit", lesson, customizationData, lessonTimeslot)
     const custom = Object.assign({}, lessonTimeslot, customizationData)
-    console.log("Final: ", custom)
     if (custom.id) {
       editCustomization.mutate(custom)
     } else {

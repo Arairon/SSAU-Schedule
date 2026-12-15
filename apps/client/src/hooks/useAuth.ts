@@ -1,4 +1,5 @@
 import z from "zod"
+import { useEffect } from "react"
 import { useQuery } from "@tanstack/react-query"
 
 import { create } from "zustand"
@@ -34,35 +35,28 @@ interface AuthData {
   reset: () => void
 }
 
-export const useAuthState = create<AuthData>((set) => ({
-  isLoading: true,
-  user: null,
-  error: "",
-
-  setUserInfo: (userInfo) => set({ user: userInfo }),
-  setIsLoading: (value) => set({ isLoading: value }),
-  setError: (error) => set({ error }),
-  reset: () => set({ user: null, isLoading: true }),
-}))
+const USER_CACHE_KEY = "user-cache"
+const USER_CACHE_TTL = 5 * 60 * 1000
 
 function cacheUser(user: UserInfo) {
   localStorage.setItem(
-    "user-cache",
+    USER_CACHE_KEY,
     JSON.stringify({
       user: { ...user, tgId: user.tgId.toString() },
-      expiresAt: new Date(Date.now() + 5 * 60 * 1000), // Cache for 5 minutes
+      expiresAt: new Date(Date.now() + USER_CACHE_TTL),
     }),
   )
 }
 
 function getCachedUser(): UserInfo | null {
-  const cached = localStorage.getItem("user-cache")
+  const cached = localStorage.getItem(USER_CACHE_KEY)
   if (!cached) return null
 
   try {
     const { user, expiresAt } = JSON.parse(cached)
     if (new Date(expiresAt) > new Date()) {
-      return user
+      // Cached JSON is untrusted: re-validate it against the schema.
+      return UserSchema.parse(user)
     }
   } catch (e) {
     console.error("Failed to parse cached user:", e)
@@ -71,41 +65,61 @@ function getCachedUser(): UserInfo | null {
   return null
 }
 
+export const useAuthState = create<AuthData>((set) => ({
+  // Hydrate synchronously from the cache so route beforeLoad guards see the
+  // user right away on reload instead of bouncing through /login.
+  isLoading: true,
+  user: getCachedUser(),
+  error: "",
+
+  setUserInfo: (userInfo) => set({ user: userInfo }),
+  setIsLoading: (value) => set({ isLoading: value }),
+  setError: (error) => set({ error }),
+  reset: () => set({ user: null, error: "", isLoading: true }),
+}))
+
 export default function useAuth() {
   const { isLoading, user, error, setUserInfo, setIsLoading, setError } =
     useAuthState()
 
-  const { refetch } = useQuery({
+  const query = useQuery({
     queryKey: ["auth", "currentUser"],
     queryFn: async () => {
-      setIsLoading(true)
-      try {
-        const cachedUser = getCachedUser()
-        if (cachedUser) {
-          setUserInfo(cachedUser)
-          setError("")
-          return cachedUser
-        }
-        const res = await getCurrentUser()
-        if (!res) {
-          setUserInfo(null)
-          setError("Failed to fetch user info")
-          return null
-        }
-        const fetchedUser = UserSchema.parse(res)
-        cacheUser(fetchedUser)
-        setUserInfo(fetchedUser)
-        setError("")
-        return res
-      } catch (err) {
-        setUserInfo(null)
-        setError("Failed to fetch user info")
-        return null
-      } finally {
-        setIsLoading(false)
-      }
+      const cachedUser = getCachedUser()
+      if (cachedUser) return cachedUser
+
+      const res = await getCurrentUser()
+      if (!res) return null
+
+      const fetchedUser = UserSchema.parse(res)
+      cacheUser(fetchedUser)
+      return fetchedUser
     },
   })
 
-  return { isLoading, user, error, refetch }
+  // Mirror query state into the zustand store from effects, not from inside
+  // queryFn (side effects there run on every revalidation and retry).
+  useEffect(() => {
+    setIsLoading(query.isPending)
+  }, [query.isPending, setIsLoading])
+
+  useEffect(() => {
+    if (query.data === undefined) return
+    if (query.data) {
+      setUserInfo(query.data)
+      setError("")
+    } else {
+      setUserInfo(null)
+      setError("Failed to fetch user info")
+    }
+  }, [query.data, setUserInfo, setError])
+
+  useEffect(() => {
+    if (query.isError) {
+      setUserInfo(null)
+      setError("Failed to fetch user info")
+    }
+  }, [query.isError, setUserInfo, setError])
+
+  return { isLoading, user, error, refetch: query.refetch }
 }

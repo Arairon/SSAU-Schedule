@@ -118,6 +118,7 @@ function Schedule() {
         </div>
       )
     }
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- intentional feature flag, disabled on this branch
     if (CUSTOM_LESSON_EDITING_ENABLED) {
       return <ScheduleViewerWithEditor schedule={data} />
     }
