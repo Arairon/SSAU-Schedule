@@ -265,7 +265,7 @@ ${generateTextLesson(lesson)}
 
   // 0 - 99 as a week number
   bot.hears(/^\d\d?$/, async (ctx) => {
-    if (!ctx.from || !ctx.message || !ctx.message.text) return
+    if (!ctx.from || !ctx.message?.text) return
     if (ctx.chat?.type !== "private") {
       return
     }
@@ -287,7 +287,7 @@ ${generateTextLesson(lesson)}
 
   // 6101(-090301)?D? as a group number
   bot.hears(/^\d{4}(?:-\d*)?D?$/, async (ctx) => {
-    if (!ctx.from || !ctx.message || !ctx.message.text) return
+    if (!ctx.from || !ctx.message?.text) return
     if (ctx.chat?.type !== "private") {
       return
     }
@@ -323,7 +323,7 @@ ${generateTextLesson(lesson)}
 
   // Bot hears a teacher's name (1-3 words cyrillic)
   bot.hears(/^([а-яА-ЯёЁ]{3,}) ?([а-яА-ЯёЁ]+ ?){0,2}$/, async (ctx, next) => {
-    if (!ctx.from || !ctx.message || !ctx.message.text) return
+    if (!ctx.from || !ctx.message?.text) return
     if (ctx.chat?.type !== "private") {
       return
     }

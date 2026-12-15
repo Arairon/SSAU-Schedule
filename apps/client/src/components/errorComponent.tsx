@@ -5,6 +5,7 @@ import type { ErrorComponentProps } from "@tanstack/react-router"
 import { Button } from "@/client/components/ui/button"
 
 export function ErrorComponent({ error, info, reset }: ErrorComponentProps) {
+  const err = error instanceof Error ? error : undefined
   useEffect(() => {
     toast.error(`Error: ${error}\n${info}`, {
       action: { label: "Reset", onClick: reset },
@@ -16,12 +17,12 @@ export function ErrorComponent({ error, info, reset }: ErrorComponentProps) {
       <TriangleAlertIcon className="text-red-400" size={64} />
       <a>Произошла ошибка</a>
       <a className="text-sm">
-        {error.name}: {error.message}
+        {err ? `${err.name}: ${err.message}` : String(error)}
       </a>
       <Button variant={"destructive"} onClick={() => window.location.reload()}>
         Reload
       </Button>
-      <p className="w-[90vw] text-left">{error.stack}</p>
+      <p className="w-[90vw] text-left">{err?.stack}</p>
     </div>
   )
 }

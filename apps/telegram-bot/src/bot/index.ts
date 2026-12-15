@@ -197,10 +197,10 @@ async function initBot(bot: GrammyBot<Context>) {
     if (state.admin.forwardDms && env.SCHED_BOT_ADMIN_TGID) {
       if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) {
         try {
-          ctx.forwardMessage(`${env.SCHED_BOT_ADMIN_TGID}`)
+          void ctx.forwardMessage(`${env.SCHED_BOT_ADMIN_TGID}`)
         } catch (e) {
           log.warn("Error during forward", { user: ctx.from.id, object: { error: e } })
-          ctx.api.sendMessage(`${env.SCHED_BOT_ADMIN_TGID}`,
+          void ctx.api.sendMessage(`${env.SCHED_BOT_ADMIN_TGID}`,
             `@${ctx.from.username} (${ctx.from.first_name} #${ctx.from.id})\n` + ctx.message.text
           )
         }
@@ -208,11 +208,11 @@ async function initBot(bot: GrammyBot<Context>) {
         if (ctx.message.reply_to_message.forward_origin?.type === "user") {
           const originalSender = ctx.message.reply_to_message.forward_origin.sender_user
           if (state.admin.forwardRepliesToDms) {
-            ctx.react("⚡")
-            ctx.forwardMessage(originalSender.id)
+            void ctx.react("⚡")
+            void ctx.forwardMessage(originalSender.id)
           } else {
-            ctx.react("✍")
-            ctx.api.sendMessage(originalSender.id, ctx.message.text, {
+            void ctx.react("✍")
+            void ctx.api.sendMessage(originalSender.id, ctx.message.text, {
               entities: ctx.message.entities,
               reply_parameters: {
                 message_id: ctx.message.reply_to_message.message_id,

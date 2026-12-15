@@ -177,7 +177,7 @@ async function connectionCheck(opts: { sendOnline?: boolean } = {}) {
   while (!success) {
     const status = {
       url: api.health["~path"],
-      data: null as unknown | null,
+      data: null as unknown,
       err: null as Error | null
     }
     await api.health

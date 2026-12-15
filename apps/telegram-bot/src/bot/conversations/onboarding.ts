@@ -601,7 +601,7 @@ async function onboardingConversation(
     return
   }
 
-  let allowsProxy: boolean | null = null
+  const allowsProxy: boolean | null = null
   // if (mode === "authed") {
   //   allowsProxy = await askProxyPermission(conversation, ctx, msg)
   //   if (allowsProxy === null) {

@@ -63,7 +63,7 @@ export async function initAccount(bot: Bot<Context>) {
         parse_mode: "HTML",
       })
     }
-    return start(ctx, userId as unknown as bigint)
+    return start(ctx, userId)
   })
 
   bot.callbackQuery("start_onboarding", async (ctx) => {
@@ -106,14 +106,14 @@ ${user.authCookie ? "" : "\nУ вас слетела сессия. Пробуе�
 Если вы хотите выйти - используйте /logout
       `)
         if (!user.authCookie) {
-          api.user
+          void api.user
             .id({ id: user.id })
             .lk.updateInfo.post(null, { query: { overrideGroup: false } })
             .then((res) => {
               if (res.status === 200) {
-                ctx.reply("Сессия успешно обновлена")
+                void ctx.reply("Сессия успешно обновлена")
               } else {
-                ctx.reply(`\
+                void ctx.reply(`\
 При обновлении сессии произошла ошибка. Попробуйте выйти и войти через /logout и /login.
 Если ошибка продолжает повторяться - свяжитесь с ${env.SCHED_BOT_ADMIN_CONTACT}
 `)
@@ -235,7 +235,7 @@ ${env.SCHED_BOT_ADMIN_CONTACT !== "@arairon" ? `Администратор бо�
     void ctx.deleteMessage()
     if (
       env.NODE_ENV !== "development" &&
-      !(ctx.message && ctx.message.text.includes("idontcare"))
+      !(ctx.message?.text.includes("idontcare"))
     ) {
       return ctx.reply(
         "Веб приложение всё ещё в разработке. Очень надеюсь что скоро смогу его выпустить, но на данный момент оно слишком сырое. Простите :D",
