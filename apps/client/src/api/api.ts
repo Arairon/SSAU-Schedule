@@ -35,20 +35,11 @@ export async function getSchedule({
   week,
   group,
   groupId,
-  ignoreCached,
 }: {
   week?: number
   group?: string
   groupId?: number
-  ignoreCached?: boolean
 }) {
-  const params = new URLSearchParams()
-  for (const [k, v] of Object.entries({ week, group, groupId, ignoreCached })) {
-    if (v !== undefined) {
-      params.append(k, v.toString())
-    }
-  }
-  console.log(params)
   const res = await api.v0.schedule.get({
     query: {
       week: week ?? 0,
@@ -65,7 +56,12 @@ export async function getSchedule({
 }
 
 export async function getCurrentUser() {
-  const req = await api.v0.auth.whoami.get()
+  // Evaluate the auth header at call time: the treaty client's headers are
+  // frozen at module load, so a token stored later (e.g. on /login) would
+  // otherwise never be picked up until a full page reload.
+  const req = await api.v0.auth.whoami.get({
+    headers: { authorization: getAuthHeader() },
+  })
 
   if (req.status !== 200) {
     return null

@@ -67,7 +67,6 @@ function RouteComponent() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     loginMutation.mutate({ username, password, saveCredentials: remember })
-    console.log({ username, password: "redacted", remember })
   }
 
   const isMobile = useIsMobile()

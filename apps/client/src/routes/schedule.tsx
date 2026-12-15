@@ -1,7 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { getWeekFromDate } from "@ssau-schedule/shared/date"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -77,20 +77,24 @@ function Schedule() {
     retry: false,
   })
 
-  if (weekNumber < 52 && !error)
-    queryClient.prefetchQuery({
-      queryKey: ["schedule", weekNumber + 1],
-      queryFn: () => getSchedule({ week: weekNumber + 1 }),
-      staleTime: 300_000,
-      retry: false,
-    })
-  if (weekNumber > 1 && !error)
-    queryClient.prefetchQuery({
-      queryKey: ["schedule", weekNumber - 1],
-      queryFn: () => getSchedule({ week: weekNumber - 1 }),
-      staleTime: 300_000,
-      retry: false,
-    })
+  useEffect(() => {
+    if (error) return
+    // Prefetch the neighbouring weeks so switching feels instant.
+    if (weekNumber < 52)
+      queryClient.prefetchQuery({
+        queryKey: ["schedule", weekNumber + 1],
+        queryFn: () => getSchedule({ week: weekNumber + 1 }),
+        staleTime: 300_000,
+        retry: false,
+      })
+    if (weekNumber > 1)
+      queryClient.prefetchQuery({
+        queryKey: ["schedule", weekNumber - 1],
+        queryFn: () => getSchedule({ week: weekNumber - 1 }),
+        staleTime: 300_000,
+        retry: false,
+      })
+  }, [weekNumber, error, queryClient])
 
   function getViewer() {
     if (isLoading) {

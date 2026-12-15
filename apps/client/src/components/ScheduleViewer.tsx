@@ -41,8 +41,9 @@ export default function ScheduleViewer({
     const today = new Date()
     let initialColumn = 0
     if (getWeekFromDate(today) === schedule.week) {
+      // getDay(): Mon=1..Sat=6, Sun=0 → Mon..Sat map to columns 0..5,
+      // Sunday falls below 0 and is clamped to the first day with lessons.
       initialColumn = today.getDay() - 1
-      if (initialColumn === 5) initialColumn = 0 // Handle sunday
     } else {
       initialColumn = schedule.days.findIndex((i) => i.lessonCount > 0)
     }
@@ -130,19 +131,17 @@ export default function ScheduleViewer({
             if (isToday) borderColor = "border-yellow-300"
           }
           return (
-            <>
-              <button
-                onClick={() => setCurrentDay(dayIndex)}
-                key={`${day.week}.${day.weekday}navdiv`}
-                className={
-                  `flex-1 rounded-lg py-1 px-2 font-bold border-2 ${borderColor} bg-cyan-900 text-white` +
-                  getBoldness(day.lessonCount) +
-                  (day.lessonCount === 0 ? " line-through" : "")
-                }
-              >
-                {WEEKDAYS[dayIndex + 1].short}
-              </button>
-            </>
+            <button
+              onClick={() => setCurrentDay(dayIndex)}
+              key={`${day.week}.${day.weekday}navdiv`}
+              className={
+                `flex-1 rounded-lg py-1 px-2 font-bold border-2 ${borderColor} bg-cyan-900 text-white` +
+                getBoldness(day.lessonCount) +
+                (day.lessonCount === 0 ? " line-through" : "")
+              }
+            >
+              {WEEKDAYS[dayIndex + 1].short}
+            </button>
           )
         })}
       </nav>

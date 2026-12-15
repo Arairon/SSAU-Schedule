@@ -87,7 +87,7 @@ export function ScheduleLesson({
         hasMenu ? (
           <ScheduleSingleLessonInteractive key={l.id} lesson={l} />
         ) : (
-          <ScheduleSingleLesson lesson={l} />
+          <ScheduleSingleLesson key={l.id} lesson={l} />
         ),
       )}
     </div>
