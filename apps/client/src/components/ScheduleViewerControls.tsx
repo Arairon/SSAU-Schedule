@@ -33,10 +33,15 @@ const SEARCH_MIN_QUERY_LENGTH = 2
  */
 function SearchBox({
   onSelect,
+  activeView = null,
+  onClearView,
   className,
   autoFocus = false,
 }: {
   onSelect: (result: SearchResult) => void
+  /** Foreign schedule currently being viewed; replaces the input while set. */
+  activeView?: ScheduleViewTarget | null
+  onClearView?: () => void
   className?: string
   autoFocus?: boolean
 }) {
@@ -99,26 +104,53 @@ function SearchBox({
           setOpen(false)
       }}
     >
-      <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-      <Input
-        className="pl-9 dark:bg-background"
-        autoFocus={autoFocus}
-        role="combobox"
-        aria-expanded={open}
-        aria-controls={listboxId}
-        autoComplete="off"
-        placeholder="6101-09... / Иванов..."
-        value={value}
-        onChange={(e) => {
-          setValue(e.currentTarget.value)
-          setActiveIndex(0)
-          setOpen(e.currentTarget.value.trim().length >= SEARCH_MIN_QUERY_LENGTH)
-        }}
-        onKeyDown={handleKeyDown}
-        onFocus={() => {
-          if (value.trim().length >= SEARCH_MIN_QUERY_LENGTH) setOpen(true)
-        }}
-      />
+      {activeView ? (
+        // Display mode: show which schedule is being viewed instead of the
+        // input; the ✕ returns to the user's own schedule.
+        <div className="flex h-9 w-full min-w-0 items-center gap-2 rounded-md border-2 border-border bg-background px-3">
+          {activeView.kind === "group" ? (
+            <UsersIcon className="size-4 shrink-0 text-muted-foreground" />
+          ) : (
+            <UserIcon className="size-4 shrink-0 text-muted-foreground" />
+          )}
+          <span className="min-w-0 flex-1 truncate text-left text-sm">
+            {activeView.name}
+          </span>
+          <button
+            type="button"
+            aria-label="Вернуться к своему расписанию"
+            className="-mr-1 shrink-0 rounded-sm p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none"
+            onClick={() => onClearView?.()}
+          >
+            <XIcon className="size-4" />
+          </button>
+        </div>
+      ) : (
+        <>
+          <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            className="pl-9 dark:bg-background"
+            autoFocus={autoFocus}
+            role="combobox"
+            aria-expanded={open}
+            aria-controls={listboxId}
+            autoComplete="off"
+            placeholder="6101-09... / Иванов..."
+            value={value}
+            onChange={(e) => {
+              setValue(e.currentTarget.value)
+              setActiveIndex(0)
+              setOpen(
+                e.currentTarget.value.trim().length >= SEARCH_MIN_QUERY_LENGTH,
+              )
+            }}
+            onKeyDown={handleKeyDown}
+            onFocus={() => {
+              if (value.trim().length >= SEARCH_MIN_QUERY_LENGTH) setOpen(true)
+            }}
+          />
+        </>
+      )}
       {open && (
         <div
           id={listboxId}
@@ -167,7 +199,10 @@ function SearchBox({
 /**
  * Shows which foreign schedule is currently being viewed; the ✕ returns
  * to the user's own schedule.
- */
+ *
+ * Kept around in case the searchbar display mode ever needs a companion.
+ * (Currently the searchbar itself displays the active view instead.)
+ *
 function ActiveViewChip({
   view,
   onClear,
@@ -176,24 +211,25 @@ function ActiveViewChip({
   onClear: () => void
 }) {
   return (
-    <span className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border-2 border-border bg-background px-2 text-sm">
+    <span className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border-2 border-border bg-background px-2 text-sm w-1/3">
       {view.kind === "group" ? (
         <UsersIcon className="size-4 shrink-0 text-muted-foreground" />
       ) : (
         <UserIcon className="size-4 shrink-0 text-muted-foreground" />
       )}
-      <span className="max-w-32 truncate sm:max-w-48">{view.name}</span>
+      <span className="truncate flex-1 text-left">{view.name}</span>
       <button
         type="button"
         aria-label="Вернуться к своему расписанию"
-        className="rounded-sm p-0.5 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none"
+        className="rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none"
         onClick={onClear}
       >
-        <XIcon className="size-3.5" />
+        <XIcon className="size-4" />
       </button>
     </span>
   )
 }
+*/
 
 export default function ScheduleViewerControls({
   weekNumber,
@@ -218,17 +254,25 @@ export default function ScheduleViewerControls({
 }) {
   const [searchOpen, setSearchOpen] = useState(false)
 
+  // Committing a selection keeps the mobile searchbar open: it doubles as
+  // the display for what the user is currently viewing.
+  function handleSelect(result: SearchResult) {
+    setSearchOpen(true)
+    onSelect(result)
+  }
+
   return (
     <>
       {/* Mobile searchbar, toggled by the search button in the controls row */}
       {searchOpen && (
         <div className="flex flex-row items-center gap-1 self-stretch px-2 pb-1 sm:hidden">
-          <div className="flex w-full flex-1 items-center gap-1">
-            {activeView && (
-              <ActiveViewChip view={activeView} onClear={onClearView} />
-            )}
-            <SearchBox onSelect={onSelect} className="min-w-0 flex-1" autoFocus />
-          </div>
+          <SearchBox
+            onSelect={handleSelect}
+            activeView={activeView}
+            onClearView={onClearView}
+            className="min-w-0 flex-1"
+            autoFocus
+          />
         </div>
       )}
 
@@ -246,11 +290,13 @@ export default function ScheduleViewerControls({
           >
             {searchOpen ? <XIcon /> : <SearchIcon />}
           </Button>
-          <div className="hidden flex-1 items-center gap-1 sm:flex">
-            {activeView && (
-              <ActiveViewChip view={activeView} onClear={onClearView} />
-            )}
-            <SearchBox onSelect={onSelect} className="min-w-0 flex-1" />
+          <div className="hidden min-w-0 flex-1 items-center sm:flex">
+            <SearchBox
+              onSelect={handleSelect}
+              activeView={activeView}
+              onClearView={onClearView}
+              className="flex-1"
+            />
           </div>
         </div>
 
