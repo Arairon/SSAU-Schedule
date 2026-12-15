@@ -9,30 +9,10 @@ on:
 jobs:
   typecheck:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-
-      - name: Diagnose bun install hang (temporary)
-        run: |
-          echo '--- 40 parallel curl requests to registry ---'
-          seq 1 40 | xargs -P 40 -I{} curl -s -o /dev/null -w '%{http_code} ' --max-time 20 https://registry.npmjs.org/react; echo
-          echo '--- 40 parallel bun fetches ---'
-          curl -fsSL https://bun.sh/install | bash -s "bun-v1.3.5" > /dev/null 2>&1
-          export PATH="$HOME/.bun/bin:$PATH"
-          timeout 60 bun -e "const rs = await Promise.all(Array.from({length:40}, () => fetch('https://registry.npmjs.org/react').then(r => r.status, e => 'ERR:' + (e.cause?.code ?? e.message)))); console.log('200s:', rs.filter(x => x === 200).length, '/ 40; others:', [...new Set(rs.filter(x => x !== 200))])" || echo 'parallel bun fetch HUNG'
-          echo '--- plain bun install, capped 240s ---'
-          start=$SECONDS
-          timeout 240 bun install --frozen-lockfile --verbose > install.log 2>&1
-          code=$?
-          echo "exit: $code (124 = hung, killed by timeout) after $((SECONDS - start))s"
-          tail -25 install.log
-          echo '--- bun install with BUN_CONFIG_MAX_HTTP_REQUESTS=8, capped 240s ---'
-          start=$SECONDS
-          BUN_CONFIG_MAX_HTTP_REQUESTS=8 timeout 240 bun install --frozen-lockfile --verbose > install2.log 2>&1
-          code=$?
-          echo "exit: $code (124 = hung, killed by timeout) after $((SECONDS - start))s"
-          tail -25 install2.log
 
       - name: Setup Bun
         run: curl -fsSL https://bun.sh/install | bash -s "bun-v1.3.5"
