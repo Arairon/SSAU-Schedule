@@ -29,7 +29,7 @@ import {
 } from "@/server/lib/misc"
 import { TimeSlotMap } from "@ssau-schedule/shared/timeSlotMap"
 import { db } from "@/server/db"
-import { sendScheduledNotifications } from "../lib/tasks"
+import { sendScheduledNotifications } from "../lib/notifications"
 import { getGroupWeekFromSsauRasp } from "./rasp"
 
 Object.assign(axios.defaults.headers, {
