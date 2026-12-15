@@ -38,6 +38,9 @@ ENV PUPPETEER_DISABLE_DEV_SHM_USAGE=true
 ENV CHROME_PATH=/usr/bin/chromium-browser
 ENV SCHED_SERVER_DATABASE_URL=localhost
 
+ARG BOT_USERNAME
+ENV VITE_BOT_USERNAME=${BOT_USERNAME}
+
 RUN bun run db:generate
 RUN bun run build
 
