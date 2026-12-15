@@ -1,23 +1,30 @@
 import { createFileRoute, redirect } from "@tanstack/react-router"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { getWeekFromDate } from "@ssau-schedule/shared/date"
-import { useState } from "react"
-import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  LoaderCircleIcon,
-  SearchIcon,
-  SlidersHorizontalIcon,
-  TriangleAlertIcon,
-} from "lucide-react"
+import { useEffect, useState } from "react"
+import z from "zod"
+import { LoaderCircleIcon, TriangleAlertIcon } from "lucide-react"
 import { toast } from "sonner"
-import { Button } from "@/client/components/ui/button"
+import type { SearchResult } from "@/client/api/api"
+import type {ScheduleViewTarget} from "@/client/components/ScheduleViewerControls";
 import { getSchedule } from "@/client/api/api"
+import ScheduleViewer from "@/client/components/ScheduleViewer"
+import ScheduleViewerControls from "@/client/components/ScheduleViewerControls"
 import ScheduleViewerWithEditor from "@/client/components/ScheduleViewerWithEditor"
 import useAuth, { useAuthState } from "@/client/hooks/useAuth"
 
+// Custom lesson editing is disabled for the `webapp-messing-around` branch.
+// Set to `true` to restore ScheduleViewerWithEditor (edit/add/delete lessons).
+const CUSTOM_LESSON_EDITING_ENABLED = false
+
 export const Route = createFileRoute("/schedule")({
   component: App,
+  validateSearch: z.object({
+    groupId: z.coerce.number().optional(),
+    groupName: z.string().optional(), // Display-only; ids drive fetching
+    teacherId: z.coerce.number().optional(),
+    teacherName: z.string().optional(),
+  }),
   beforeLoad: (_ctx) => {
     const auth = useAuthState.getState()
     if (!auth.user) {
@@ -63,29 +70,113 @@ function Schedule() {
   const today = new Date()
   const [weekNumber, setWeekNumber] = useState(getWeekFromDate(today))
 
+  const search = Route.useSearch()
+  const navigate = Route.useNavigate()
+
   const queryClient = useQueryClient()
 
+  const activeView: ScheduleViewTarget | null = search.teacherId
+    ? {
+        kind: "teacher",
+        id: search.teacherId,
+        name: search.teacherName ?? `Преподаватель #${search.teacherId}`,
+      }
+    : search.groupId
+      ? {
+          kind: "group",
+          id: search.groupId,
+          name: search.groupName ?? `Группа #${search.groupId}`,
+        }
+      : null
+
   const { isLoading, data, error } = useQuery({
-    queryKey: ["schedule", weekNumber],
-    queryFn: () => getSchedule({ week: weekNumber }),
+    queryKey: [
+      "schedule",
+      weekNumber,
+      activeView?.kind ?? "own",
+      activeView?.id ?? null,
+    ],
+    queryFn: () =>
+      getSchedule({
+        week: weekNumber,
+        groupId: search.groupId,
+        teacherId: search.teacherId,
+      }),
     staleTime: 300_000,
     retry: false,
   })
 
-  if (weekNumber < 52 && !error)
-    queryClient.prefetchQuery({
-      queryKey: ["schedule", weekNumber + 1],
-      queryFn: () => getSchedule({ week: weekNumber + 1 }),
-      staleTime: 300_000,
-      retry: false,
+  useEffect(() => {
+    if (error) return
+    // Prefetch the neighbouring weeks so switching feels instant.
+    if (weekNumber < 52)
+      queryClient.prefetchQuery({
+        queryKey: [
+          "schedule",
+          weekNumber + 1,
+          activeView?.kind ?? "own",
+          activeView?.id ?? null,
+        ],
+        queryFn: () =>
+          getSchedule({
+            week: weekNumber + 1,
+            groupId: search.groupId,
+            teacherId: search.teacherId,
+          }),
+        staleTime: 300_000,
+        retry: false,
+      })
+    if (weekNumber > 1)
+      queryClient.prefetchQuery({
+        queryKey: [
+          "schedule",
+          weekNumber - 1,
+          activeView?.kind ?? "own",
+          activeView?.id ?? null,
+        ],
+        queryFn: () =>
+          getSchedule({
+            week: weekNumber - 1,
+            groupId: search.groupId,
+            teacherId: search.teacherId,
+          }),
+        staleTime: 300_000,
+        retry: false,
+      })
+  }, [weekNumber, error, queryClient, activeView?.kind, activeView?.id, search.groupId, search.teacherId])
+
+  function handleSelect(result: SearchResult) {
+    navigate({
+      search: (prev) =>
+        result.type === "group"
+          ? {
+              ...prev,
+              groupId: result.id,
+              groupName: result.name,
+              teacherId: undefined,
+              teacherName: undefined,
+            }
+          : {
+              ...prev,
+              teacherId: result.id,
+              teacherName: result.name,
+              groupId: undefined,
+              groupName: undefined,
+            },
     })
-  if (weekNumber > 1 && !error)
-    queryClient.prefetchQuery({
-      queryKey: ["schedule", weekNumber - 1],
-      queryFn: () => getSchedule({ week: weekNumber - 1 }),
-      staleTime: 300_000,
-      retry: false,
+  }
+
+  function handleClearView() {
+    navigate({
+      search: (prev) => ({
+        ...prev,
+        groupId: undefined,
+        groupName: undefined,
+        teacherId: undefined,
+        teacherName: undefined,
+      }),
     })
+  }
 
   function getViewer() {
     if (isLoading) {
@@ -109,47 +200,24 @@ function Schedule() {
         </div>
       )
     }
-    return <ScheduleViewerWithEditor schedule={data} />
-    // return <ScheduleViewer schedule={data} />
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- intentional feature flag, disabled on this branch
+    if (CUSTOM_LESSON_EDITING_ENABLED) {
+      return <ScheduleViewerWithEditor schedule={data} />
+    }
+    return <ScheduleViewer schedule={data} />
   }
 
   return (
     <main className="flex flex-1 flex-col items-center justify-stretch bg-slate-800 py-2 text-center text-xl text-white sm:px-2 sm:text-2xl">
-      <div className="flex flex-row items-center justify-between gap-4 self-stretch px-2 sm:justify-evenly">
-        <div className="flex flex-1 flex-row justify-start gap-1">
-          <Button
-            className="min-w-16 grow"
-            onClick={() => setWeekNumber(weekNumber - 1)}
-          >
-            <ArrowLeftIcon />{" "}
-            <span className="hidden truncate sm:block">Предыдущая</span>
-          </Button>
-          <Button
-            className="border-2"
-            onClick={() => toast("Not implemented yet")}
-          >
-            <SearchIcon />
-          </Button>
-        </div>
-
-        <a className="px-2">Неделя: {weekNumber}</a>
-
-        <div className="flex flex-1 flex-row justify-end gap-1">
-          <Button
-            className="border-2"
-            onClick={() => toast("Not implemented yet")}
-          >
-            <SlidersHorizontalIcon />
-          </Button>
-          <Button
-            className="min-w-16 grow"
-            onClick={() => setWeekNumber(weekNumber + 1)}
-          >
-            <span className="hidden truncate sm:block">Следующая</span>
-            <ArrowRightIcon />
-          </Button>
-        </div>
-      </div>
+      <ScheduleViewerControls
+        weekNumber={weekNumber}
+        activeView={activeView}
+        onPrevWeek={() => setWeekNumber(weekNumber - 1)}
+        onNextWeek={() => setWeekNumber(weekNumber + 1)}
+        onSelect={handleSelect}
+        onClearView={handleClearView}
+        onOpenSettings={() => toast("Not implemented yet")}
+      />
       {getViewer()}
     </main>
   )

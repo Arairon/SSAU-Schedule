@@ -1,6 +1,7 @@
 import { db } from "@/server/db"
 import { findGroup } from "@/server/ssau/search"
 import { schedule } from "@/server/schedule/requests"
+import { stringBool } from "@/server/lib/misc"
 import { detectImageMimeType } from "@ssau-schedule/shared/utils"
 import { getYearIdFromRealYear } from "@ssau-schedule/shared/date"
 import type { WithAuth } from "./auth"
@@ -17,6 +18,18 @@ export const app = new Elysia<"/schedule", WithAuth>({ prefix: "/schedule" })
       }
 
       const user = (await db.user.findUnique({ where: { id: auth.userId } }))!
+
+      if (query.teacherId) {
+        // Teacher schedules are always non-personal (built from common
+        // group weeks), so no military/subgroup/IET personalization applies.
+        const timetable = await schedule.getTeacherTimetable(
+          user,
+          query.week,
+          query.teacherId,
+          { ignoreCached: query.ignoreCached },
+        )
+        return timetable
+      }
 
       let groupId: number | undefined = undefined
       if (query.groupId || query.group) {
@@ -36,7 +49,7 @@ export const app = new Elysia<"/schedule", WithAuth>({ prefix: "/schedule" })
       }
 
       const timetable = await schedule.getTimetable(user, query.week, {
-        ignoreCached: true,
+        ignoreCached: query.ignoreCached,
         groupId: (groupId ?? 0) || undefined,
         year:
           query.year !== undefined
@@ -51,8 +64,14 @@ export const app = new Elysia<"/schedule", WithAuth>({ prefix: "/schedule" })
         week: z.coerce.number().optional().default(0),
         group: z.string().optional(),
         groupId: z.coerce.number().optional(),
+        teacherId: z.coerce.number().optional(), // Mutually exclusive with group/groupId; wins if both are sent
         year: z.coerce.number().optional(), // Real year, e.g. 2025
-      }),
+        ignoreCached: stringBool, // Custom lessons invalidate the cache on change, so caching is safe by default
+      }).refine((obj) => {
+        return !(
+          (obj.group || obj.groupId) && (obj.teacherId)
+        )
+      }, { error: "Passing teacherId is not allowed when group/groupId is passed" }),
     },
   )
   .get(

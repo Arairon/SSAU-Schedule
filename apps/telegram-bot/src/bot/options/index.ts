@@ -122,18 +122,18 @@ export async function initOptions(bot: Bot<Context>) {
 
   commands
     .command("options", "Настройки")
-    .addToScope({ type: "all_private_chats" }, async (ctx) => {
-      if (!ctx.from || !ctx.message) return
+    .addToScope({ type: "all_private_chats" }, async (ctx, next) => {
+      if (!ctx.from || !ctx.message) return next()
       await ctx.deleteMessage()
       return openSettings(ctx)
     })
-    .addToScope({ type: "all_chat_administrators" }, async (ctx) => {
-      if (!ctx.from || !ctx.message) return
+    .addToScope({ type: "all_chat_administrators" }, async (ctx, next) => {
+      if (!ctx.from || !ctx.message) return next()
       return openSettings(ctx, "groupchat")
     })
-    .addToScope({ type: "all_group_chats" }, async (ctx) => {
-      if (!ctx.from || !ctx.message) return
-      if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return
+    .addToScope({ type: "all_group_chats" }, async (ctx, next) => {
+      if (!ctx.from || !ctx.message) return next()
+      if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return next()
       return openSettings(ctx, "groupchat")
     })
 
@@ -154,8 +154,8 @@ export async function initOptions(bot: Bot<Context>) {
     return closeOptions(ctx)
   })
 
-  commands.command("themes", "Посмотреть примеры тем", async (ctx) => {
-    if (!ctx.from || !ctx.message) return
+  commands.command("themes", "Посмотреть примеры тем", async (ctx, next) => {
+    if (!ctx.from || !ctx.message) return next()
     await ctx.deleteMessage()
     const images = []
     for (const key of Object.keys(stylemaps)) {
@@ -209,8 +209,8 @@ ${Object.values(stylemaps)
   commands.command(
     "nerdmode",
     "Включить/выключить режим для гиков",
-    async (ctx) => {
-      if (!ctx.from || !ctx.message) return
+    async (ctx, next) => {
+      if (!ctx.from || !ctx.message) return next()
       await ctx.deleteMessage()
       ctx.session.nerdMode = !ctx.session.nerdMode
       return ctx

@@ -103,7 +103,9 @@ export async function addCustomLesson(
       )
       return custom as CustomLesson
     })
-    return await db.customLesson.createMany({ data: lessons })
+    const created = await db.customLesson.createMany({ data: lessons })
+    await invalidateTimetableCache(user)
+    return created
   }
 
   if (data.lessonId) {
@@ -129,7 +131,7 @@ export async function addCustomLesson(
     }
   }
 
-  return await db.customLesson.create({
+  const created = await db.customLesson.create({
     data: Object.assign({}, data, {
       id: undefined,
       type: customData.type ? (customData.type as LessonType) : undefined,
@@ -139,6 +141,8 @@ export async function addCustomLesson(
       targetFlows: { connect: targetFlowIds.map((id) => ({ id })) },
     }),
   })
+  await invalidateTimetableCache(user)
+  return created
 }
 
 export async function deleteCustomLesson(user: User, lessonId: number) {
@@ -149,12 +153,16 @@ export async function deleteCustomLesson(user: User, lessonId: number) {
   })
   if (!target) return null
 
+  let result
   if (target.lessonInfoId) {
-    return await db.customLesson.deleteMany({
+    result = await db.customLesson.deleteMany({
       where: { lessonInfoId: target.lessonInfoId, userId: user.id },
     })
+  } else {
+    result = await db.customLesson.delete({ where: { id: target.id } })
   }
-  return await db.customLesson.delete({ where: { id: target.id } })
+  await invalidateTimetableCache(user)
+  return result
 }
 
 export async function editCustomLesson(
@@ -231,6 +239,7 @@ export async function editCustomLesson(
         }),
       )
     }
+    await invalidateTimetableCache(user)
     return lessons
   }
 
@@ -239,7 +248,7 @@ export async function editCustomLesson(
       data.lessonId = undefined
   }
 
-  return await db.customLesson.update({
+  const updated = await db.customLesson.update({
     where: { id: data.id },
     data: Object.assign({}, data, {
       id: undefined,
@@ -250,6 +259,28 @@ export async function editCustomLesson(
       targetFlows: { set: targetFlowIds.map((id) => ({ id })) },
     }),
   })
+  await invalidateTimetableCache(user)
+  return updated
+}
+
+/**
+ * Custom lessons are merged into a timetable at generation time and the
+ * result is cached on the week row for an hour. Bump `cachedUntil` on the
+ * owner's weeks so the next schedule request regenerates with the change.
+ */
+export async function invalidateTimetableCache(user: User, weekNumbers?: number[]) {
+  const result = await db.week.updateMany({
+    where: {
+      owner: user.id,
+      ...(weekNumbers?.length ? { number: { in: weekNumbers } } : {}),
+    },
+    data: { cachedUntil: new Date(0) },
+  })
+  log.debug(`Invalidated cached timetables for user`, {
+    user: user.id,
+    object: { weeks: result.count },
+  })
+  return result
 }
 
 export function applyCustomization(

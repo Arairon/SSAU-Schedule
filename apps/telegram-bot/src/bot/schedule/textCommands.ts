@@ -33,8 +33,8 @@ export function registerTextScheduleViews(
   commands.command(
     "today",
     "Расписание на сегодня (с ссылками на пары)",
-    async (ctx) => {
-      if (!ctx.from || !ctx.message) return
+    async (ctx, next) => {
+      if (!ctx.from || !ctx.message) return next()
       const user = await getUser(ctx, { required: true })
       if (!user) return
       if (!user.groupId) {
@@ -76,8 +76,8 @@ ${generateTextLessonList(day.lessons, { showWindows: true })}
   )
 
   // day.month as an alternative to /today
-  bot.hears(/^(\d\d?)[\.\/-](\d?\d?)/, async (ctx) => {
-    if (!ctx.from || !ctx.message) return
+  bot.hears(/^(\d\d?)[\.\/-](\d?\d?)/, async (ctx, next) => {
+    if (!ctx.from || !ctx.message) return next()
     const user = await getUser(ctx, { required: true })
     if (!user) return
     if (!user.groupId) {
@@ -152,8 +152,8 @@ ${generateTextLessonList(daySchedule.lessons, { showWindows: true })}
     )
   })
 
-  commands.command("now", "Ближайшая пара", async (ctx) => {
-    if (!ctx.from || !ctx.message) return
+  commands.command("now", "Ближайшая пара", async (ctx, next) => {
+    if (!ctx.from || !ctx.message) return next()
     const user = await getUser(ctx, { required: true })
     if (!user) return
     if (!user.groupId) {
@@ -187,8 +187,8 @@ ${generateTextLesson(lesson)}
     )
   })
 
-  commands.command("exams", "Ближайшие экзамены", async (ctx) => {
-    if (!ctx.from || !ctx.message) return
+  commands.command("exams", "Ближайшие экзамены", async (ctx, next) => {
+    if (!ctx.from || !ctx.message) return next()
     const user = await getUser(ctx, { required: true })
     if (!user) return
     if (!user.groupId) {
@@ -264,10 +264,10 @@ ${generateTextLesson(lesson)}
   })
 
   // 0 - 99 as a week number
-  bot.hears(/^\d\d?$/, async (ctx) => {
-    if (!ctx.from || !ctx.message?.text) return
+  bot.hears(/^\d\d?$/, async (ctx, next) => {
+    if (!ctx.from || !ctx.message?.text) return next()
     if (ctx.chat?.type !== "private") {
-      return
+      return next()
     }
     const text = ctx.message.text.trim()
     const week = parseInt(text)
@@ -286,10 +286,10 @@ ${generateTextLesson(lesson)}
   })
 
   // 6101(-090301)?D? as a group number
-  bot.hears(/^\d{4}(?:-\d*)?D?$/, async (ctx) => {
-    if (!ctx.from || !ctx.message?.text) return
+  bot.hears(/^\d{4}(?:-\d*)?D?$/, async (ctx, next) => {
+    if (!ctx.from || !ctx.message?.text) return next()
     if (ctx.chat?.type !== "private") {
-      return
+      return next()
     }
 
     // Check server connectivity and that user exists
@@ -323,9 +323,9 @@ ${generateTextLesson(lesson)}
 
   // Bot hears a teacher's name (1-3 words cyrillic)
   bot.hears(/^([а-яА-ЯёЁ]{3,}) ?([а-яА-ЯёЁ]+ ?){0,2}$/, async (ctx, next) => {
-    if (!ctx.from || !ctx.message?.text) return
+    if (!ctx.from || !ctx.message?.text) return next()
     if (ctx.chat?.type !== "private") {
-      return
+      return next()
     }
 
     const user = await getUser(ctx, { required: true })

@@ -93,9 +93,9 @@ ${askedToBeNotified ? "Asked to be notified!" : ""}
 export async function initFeedback(bot: Bot<Context>) {
   const commands = feedbackCommands
 
-  commands.command("bug", "Сообщить об ошибке", async (ctx) => {
+  commands.command("bug", "Сообщить об ошибке", async (ctx, next) => {
     const user = ctx.from
-    if (!user) return
+    if (!user) return next()
 
     // A new /bug replaces any pending report from the same user
     takePendingBugReport(user.id)
@@ -124,9 +124,9 @@ export async function initFeedback(bot: Bot<Context>) {
     )
   })
 
-  bot.callbackQuery("bugReportCancel", async (ctx) => {
+  bot.callbackQuery("bugReportCancel", async (ctx, next) => {
     const msg = ctx.callbackQuery.message
-    if (!msg) return
+    if (!msg) return next()
 
     takePendingBugReport(ctx.from.id)
 
@@ -146,9 +146,9 @@ export async function initFeedback(bot: Bot<Context>) {
     return ctx.answerCallbackQuery()
   })
 
-  bot.callbackQuery("bugReportDontNotify", async (ctx) => {
+  bot.callbackQuery("bugReportDontNotify", async (ctx, next) => {
     const msg = ctx.callbackQuery.message
-    if (!msg) return
+    if (!msg) return next()
 
     // Anything but cancel sends the report right away
     const pending = takePendingBugReport(ctx.from.id)
@@ -171,9 +171,9 @@ export async function initFeedback(bot: Bot<Context>) {
     return ctx.answerCallbackQuery()
   })
 
-  bot.callbackQuery("bugReportNotify", async (ctx) => {
+  bot.callbackQuery("bugReportNotify", async (ctx, next) => {
     const msg = ctx.callbackQuery.message
-    if (!msg) return
+    if (!msg) return next()
 
     // Anything but cancel sends the report right away
     const pending = takePendingBugReport(ctx.from.id)

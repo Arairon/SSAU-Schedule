@@ -39,6 +39,7 @@ jobs:
           build-args: |
             GIT_COMMIT_SHA=${{ github.sha }}
             GIT_BRANCH=${{ github.ref_name }}
+            VITE_BOT_USERNAME=${{ vars.BOT_USERNAME }}
           cache-from: |
             type=gha,scope=${{ matrix.service }}-main
             type=gha,scope=${{ matrix.service }}-dev

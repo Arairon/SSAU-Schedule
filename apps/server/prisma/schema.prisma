@@ -167,8 +167,9 @@ model User {
   ics                   UserIcs?
   groupChats            GroupChat[]
   customLessons         CustomLesson[]
-  externalCustomLessons CustomLesson[] @relation("CustomLessonTargetUsers")
+  externalCustomLessons CustomLesson[]     @relation("CustomLessonTargetUsers")
   apiKeys               UserApiKey[]
+  refreshTokens         UserRefreshToken[]
   //weeks               Week[] // Disabled, since weeks can have '0' as their owner
 
   lastActive DateTime @default(now())
@@ -192,6 +193,30 @@ model UserApiKey {
   updatedAt DateTime @updatedAt()
 
   @@index([userId])
+}
+
+model UserRefreshToken {
+  id     Int  @id @default(autoincrement())
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId Int
+
+  familyId String
+
+  publicPart String @unique
+  tokenHash  String @unique // sha256 of the secret part
+
+  rotatedToId Int? // Successor token after rotation (audit/debug)
+
+  expiresAt       DateTime // Sliding: now + TTL at issuance
+  familyExpiresAt DateTime // Absolute cap, copied down the chain
+  revokedAt       DateTime?
+
+  lastUsedAt DateTime @default(value: "1970-01-01T00:00:00.000Z")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt()
+
+  @@index([userId])
+  @@index([familyId])
 }
 
 model UserIcs {

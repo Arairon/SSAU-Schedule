@@ -30,10 +30,10 @@ function RouteComponent() {
   }, [user])
 
   useEffect(() => {
-    const timeout = setTimeout(() => {
-      setShowWarning(true)
-      window.localStorage.removeItem("auth-token")
-    }, 3000)
+    // Only warn; never delete the stored token here. On a slow network a
+    // perfectly valid token would get removed mid-auth and the user would
+    // have to log in again.
+    const timeout = setTimeout(() => setShowWarning(true), 3000)
     return () => clearTimeout(timeout)
   }, [])
 

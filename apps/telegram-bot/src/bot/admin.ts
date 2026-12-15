@@ -8,7 +8,12 @@ import { api } from "@/bot/serverClient"
 import type { MessageEntity } from "grammy/types"
 import { getUser } from "./misc"
 import { getVersionString } from "@ssau-schedule/shared/version"
-import { state } from "../db"
+import {
+  listStatePaths,
+  resolveStateEntry,
+  state,
+  type StateEntry,
+} from "../db"
 
 export type ScheduledMessage = {
   chatId: string
@@ -29,9 +34,9 @@ export const adminCommands = new CommandGroup<Context>()
 export async function initAdmin(bot: Bot<Context>) {
   const commands = adminCommands
 
-  commands.command("runtask", "Runs a specific task", async (ctx) => {
-    if (!ctx.from || !ctx.message) return
-    if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return
+  commands.command("runtask", "Runs a specific task", async (ctx, next) => {
+    if (!ctx.from || !ctx.message) return next()
+    if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return next()
     const args = ctx.message.text.split(" ")
     args.shift()
     const arg = args[0]?.trim().toLowerCase()
@@ -111,9 +116,9 @@ export async function initAdmin(bot: Bot<Context>) {
   commands.command(
     "invalidate",
     "Invalidates various cached info",
-    async (ctx) => {
-      if (!ctx.from || !ctx.message) return
-      if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return
+    async (ctx, next) => {
+      if (!ctx.from || !ctx.message) return next()
+      if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return next()
       const args = ctx.message.text.split(" ")
       args.shift()
       const arg = args[0]?.trim().toLowerCase()
@@ -182,22 +187,27 @@ export async function initAdmin(bot: Bot<Context>) {
   )
 
   // debug command used to test error handling
-  commands.command("suicide", "Calls `throw` to test error handling", (ctx) => {
-    if (!ctx.from || !ctx.message) return
-    if (ctx.from.id === env.SCHED_BOT_ADMIN_TGID) throw new Error("Well, fuck")
-    else
-      return ctx.reply(
-        `Ты. Ужасный. Человек.\n<i>Я серьёзно, тут так и написано: "Ужасный человек"</i>`,
-        { parse_mode: "HTML" },
-      )
-  })
+  commands.command(
+    "suicide",
+    "Calls `throw` to test error handling",
+    (ctx, next) => {
+      if (!ctx.from || !ctx.message) return next()
+      if (ctx.from.id === env.SCHED_BOT_ADMIN_TGID)
+        throw new Error("Well, fuck")
+      else
+        return ctx.reply(
+          `Ты. Ужасный. Человек.\n<i>Я серьёзно, тут так и написано: "Ужасный человек"</i>`,
+          { parse_mode: "HTML" },
+        )
+    },
+  )
 
   commands.command(
     "broadcasttest",
     '"Broadcasts" the message back to sender',
-    async (ctx) => {
-      if (!ctx.from || !ctx.message) return
-      if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return
+    async (ctx, next) => {
+      if (!ctx.from || !ctx.message) return next()
+      if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return next()
       const text = ctx.message.text.slice(14).trimStart()
       if (!text)
         return ctx.reply("Получено пустое сообщение. Отправка отменена")
@@ -223,9 +233,9 @@ export async function initAdmin(bot: Bot<Context>) {
   commands.command(
     "broadcast",
     "Broadcasts the message to all bot users",
-    async (ctx) => {
-      if (!ctx.from || !ctx.message) return
-      if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return
+    async (ctx, next) => {
+      if (!ctx.from || !ctx.message) return next()
+      if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return next()
       const text = ctx.message.text.slice(10).trimStart()
       if (!text)
         return ctx.reply("Получено пустое сообщение. Отправка отменена")
@@ -261,47 +271,56 @@ export async function initAdmin(bot: Bot<Context>) {
     },
   )
 
-  commands.command("whois", "Returns information about a user", async (ctx) => {
-    if (!ctx.from || !ctx.message) return
-    if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return
+  commands.command(
+    "whois",
+    "Returns information about a user",
+    async (ctx, next) => {
+      if (!ctx.from || !ctx.message) return next()
+      if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return next()
 
-    const argument = ctx.message.text.split(/\s+/, 2)[1]?.trim()
-    if (!argument)
-      return ctx.reply("Использование: /whois [id] или /whois #[id]")
+      const argument = ctx.message.text.split(/\s+/, 2)[1]?.trim()
+      if (!argument)
+        return ctx.reply("Использование: /whois [id] или /whois #[id]")
 
-    const isDatabaseId = argument.startsWith("#")
-    const id = isDatabaseId ? argument.slice(1) : argument
-    if (!/^\d+$/.test(id)) return ctx.reply("Идентификатор должен быть числом")
+      const isDatabaseId = argument.startsWith("#")
+      const id = isDatabaseId ? argument.slice(1) : argument
+      if (!/^\d+$/.test(id))
+        return ctx.reply("Идентификатор должен быть числом")
 
-    const response = isDatabaseId
-      ? await api.user.id({ id: Number(id) }).get()
-      : await api.user.tgid({ id: String(id) }).get()
-    if (response.status === 404) return ctx.reply("Пользователь не найден")
-    if (response.status !== 200 || !response.data)
-      return ctx.reply("Не удалось получить информацию о пользователе")
+      const response = isDatabaseId
+        ? await api.user.id({ id: Number(id) }).get()
+        : await api.user.tgid({ id: String(id) }).get()
+      if (response.status === 404) return ctx.reply("Пользователь не найден")
+      if (response.status !== 200 || !response.data)
+        return ctx.reply("Не удалось получить информацию о пользователе")
 
-    return ctx.reply(`<pre>${JSON.stringify(response.data, null, 2)}</pre>`, {
-      parse_mode: "HTML",
-    })
-  })
+      return ctx.reply(`<pre>${JSON.stringify(response.data, null, 2)}</pre>`, {
+        parse_mode: "HTML",
+      })
+    },
+  )
 
-  commands.command("msg", "Sends a message to a Telegram user", async (ctx) => {
-    if (!ctx.from || !ctx.message) return
-    if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return
+  commands.command(
+    "msg",
+    "Sends a message to a Telegram user",
+    async (ctx, next) => {
+      if (!ctx.from || !ctx.message) return next()
+      if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return next()
 
-    const match = /^\/msg\s+(\d+)\s+([\s\S]+)$/.exec(ctx.message.text)
-    if (!match) return ctx.reply("Использование: /msg [tgid] [text]")
-    const [id, text] = match.slice(1)
+      const match = /^\/msg\s+(\d+)\s+([\s\S]+)$/.exec(ctx.message.text)
+      if (!match) return ctx.reply("Использование: /msg [tgid] [text]")
+      const [id, text] = match.slice(1)
 
-    await ctx.api.sendMessage(id, text)
-    return ctx.reply(`Сообщение отправлено\n---\n${text}`)
-  })
+      await ctx.api.sendMessage(id, text)
+      return ctx.reply(`Сообщение отправлено\n---\n${text}`)
+    },
+  )
 
   commands.command(
     "stats",
     "Returns various info about user/bot",
-    async (ctx) => {
-      if (!ctx.from || !ctx.message) return
+    async (ctx, next) => {
+      if (!ctx.from || !ctx.message) return next()
       const user = await getUser(ctx, { required: true })
       if (!user) return
       if (ctx.message.text.includes("admin")) {
@@ -335,8 +354,8 @@ ${user.authCookie
     },
   )
 
-  commands.command("version", "Returns bot version info", async (ctx) => {
-    if (!ctx.from || !ctx.message) return
+  commands.command("version", "Returns bot version info", async (ctx, next) => {
+    if (!ctx.from || !ctx.message) return next()
     const serverVersionInfo = await api.version
       .get({
         headers: {
@@ -357,37 +376,79 @@ ${serverVersion}
 `)
   })
 
-  const allowedAdminCmds = [
-    "state",
-  ] as const
+  const allowedAdminCmds = ["state"] as const
   type AllowedAdminCmd = (typeof allowedAdminCmds)[number]
-  function isAdminStateKey(key: string): key is keyof typeof state.admin {
-    return Object.hasOwn(state.admin, key)
+  // Parses the raw argument of "/admin state <path> <value>" according to the entry's kind. Returns undefined on invalid input.
+  function parseStateValue(entry: StateEntry, raw: string): unknown {
+    switch (entry.kind) {
+      case "boolean": {
+        const v = raw.toLowerCase()
+        if (v === "true" || v === "1") return true
+        if (v === "false" || v === "0") return false
+        return undefined
+      }
+      case "number": {
+        const v = Number(raw)
+        return Number.isFinite(v) ? v : undefined
+      }
+      case "string":
+        return raw
+      case "array":
+      case "json": {
+        try {
+          return JSON.parse(raw)
+        } catch {
+          return undefined
+        }
+      }
+    }
   }
   function isAllowedAdminCmd(cmd: string): cmd is AllowedAdminCmd {
     return allowedAdminCmds.some((allowed) => allowed === cmd)
   }
 
-  commands.command("admin", "Various admin utils", async (ctx) => {
-    if (!ctx.from || !ctx.message) return
-    if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return
+  commands.command("admin", "Various admin utils", async (ctx, next) => {
+    if (!ctx.from || !ctx.message) return next()
+    if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) return next()
 
     const [cmd, ...args] = ctx.match.split(" ")
     if (!isAllowedAdminCmd(cmd)) {
-      return ctx.reply(`Invalid cmd: ${cmd}. See: ${allowedAdminCmds.join(", ")}`)
+      return ctx.reply(
+        `Invalid cmd: ${cmd}. See: ${allowedAdminCmds.join(", ")}`,
+      )
     }
     switch (cmd) {
       case "state": {
-        if (isAdminStateKey(args[0])) {
-          if (args[1]) {
-            state.admin[args[0]] = ["true", "1"].includes(args[1].toLowerCase())
-          }
-          return ctx.reply(`<pre>${args[0]} = ${state.admin[args[0]]}</pre>`, { parse_mode: "HTML" })
+        if (!args[0]) {
+          return ctx.reply(
+            "<pre>" + JSON.stringify(state, null, 2) + "</pre>",
+            { parse_mode: "HTML" },
+          )
         }
-        return ctx.reply("<pre>" + JSON.stringify(state, null, 2) + "</pre>", { parse_mode: "HTML" })
+        const entry = resolveStateEntry(args[0])
+        if (!entry) {
+          return ctx.reply(
+            `Unknown state path: ${args[0]}\nAvailable:\n${listStatePaths().join("\n")}`,
+          )
+        }
+        if (args[1] !== undefined) {
+          const value = parseStateValue(entry, args.slice(1).join(" "))
+          if (value === undefined) {
+            return ctx.reply(
+              `Invalid value for ${entry.path} (${entry.kind}): ${args.slice(1).join(" ")}`,
+            )
+          }
+          entry.set(value)
+        }
+        return ctx.reply(
+          `<pre>${entry.path} = ${JSON.stringify(entry.get())}</pre>`,
+          {
+            parse_mode: "HTML",
+          },
+        )
       }
       default:
-        cmd satisfies never;
+        cmd satisfies never
         return ctx.reply(`Unhandled cmd: ${String(cmd)}`)
     }
   })

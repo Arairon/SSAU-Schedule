@@ -9,7 +9,6 @@ import { getWeekFromDate } from "@ssau-schedule/shared/date"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import type { TimetableLesson } from "@ssau-schedule/shared/timetable"
-import type { LessonType } from "@ssau-schedule/shared/themes/types"
 import type { CustomizationData, LessonDateTime } from "@/client/lib/types"
 import { stylemap } from "@/client/components/ScheduleViewer"
 import { Button } from "@/client/components/ui/button"
@@ -87,50 +86,55 @@ export function ScheduleLesson({
         hasMenu ? (
           <ScheduleSingleLessonInteractive key={l.id} lesson={l} />
         ) : (
-          <ScheduleSingleLesson lesson={l} />
+          <ScheduleSingleLesson key={l.id} lesson={l} />
         ),
       )}
     </div>
   )
 }
 
-export function ScheduleSingleLesson({
-  lesson,
-}: {
-  lesson: TimetableLesson | null
-}) {
-  if (!lesson) return <ScheduleLessonWindow hasMenu={false} />
-  let customized: "added" | "removed" | "modified" | null = null
-  if (lesson.customized) {
-    if (lesson.original?.id) {
-      if (lesson.customized.hidden) {
-        customized = "removed"
-      } else {
-        customized = "modified"
-      }
-    } else {
-      customized = "added"
-    }
-  }
+type CustomizedState = "added" | "removed" | "modified" | null
 
-  function customizationIndicator(type: typeof customized) {
-    if (!type) return <>ERR</>
-    switch (type) {
-      case "added":
-        return <span>+</span>
-      case "removed":
-        return <span>-</span>
-      case "modified":
-        return <span>*</span>
-    }
+function getCustomizedState(
+  lesson: TimetableLesson,
+): CustomizedState {
+  if (!lesson.customized) return null
+  if (lesson.original?.id) {
+    return lesson.customized.hidden ? "removed" : "modified"
   }
-  const style = stylemap.lessonTypes
-  const s = style[lesson.type]
+  return "added"
+}
+
+function customizationIndicator(type: Exclude<CustomizedState, null>) {
+  switch (type) {
+    case "added":
+      return <span>+</span>
+    case "removed":
+      return <span>-</span>
+    case "modified":
+      return <span>*</span>
+  }
+}
+
+/**
+ * The static visual for a single lesson (regular, added, hidden or modified).
+ * Used by both the read-only view and as the context-menu trigger.
+ */
+function LessonCard({
+  lesson,
+  customized,
+  className = "flex-1",
+}: {
+  lesson: TimetableLesson
+  customized: CustomizedState
+  className?: string
+}) {
+  const s = stylemap.lessonTypes[lesson.type]
   return (
     <div
-      key={lesson.id}
       className={
-        "flex-1 " +
+        className +
+        " " +
         s.cardStyle +
         (customized === "removed" ? " grayscale-50 opacity-50" : "")
       }
@@ -155,6 +159,15 @@ export function ScheduleSingleLesson({
       </div>
     </div>
   )
+}
+
+export function ScheduleSingleLesson({
+  lesson,
+}: {
+  lesson: TimetableLesson | null
+}) {
+  if (!lesson) return <ScheduleLessonWindow hasMenu={false} />
+  return <LessonCard lesson={lesson} customized={getCustomizedState(lesson)} />
 }
 
 type CustomizationDataPayload = Partial<CustomizationData> & {
@@ -227,65 +240,10 @@ export function ScheduleSingleLessonInteractive({
 
   if (!lesson) return <ScheduleLessonWindow hasMenu={false} />
 
-  let customized: "added" | "removed" | "modified" | null = null
-  if (lesson.customized) {
-    if (lesson.original?.id) {
-      if (lesson.customized.hidden) {
-        customized = "removed"
-      } else {
-        customized = "modified"
-      }
-    } else {
-      customized = "added"
-    }
-  }
+  const customized = getCustomizedState(lesson)
 
-  function customizationIndicator(type: typeof customized) {
-    if (!type) return <>ERR</>
-    switch (type) {
-      case "added":
-        return <span>+</span>
-      case "removed":
-        return <span>-</span>
-      case "modified":
-        return <span>*</span>
-    }
-  }
-
-  const style = stylemap.lessonTypes
-  const s = style[lesson.type as LessonType]
   if (!hasMenu)
-    return (
-      <div
-        key={lesson.id}
-        className={
-          "flex-1 " +
-          s.cardStyle +
-          (customized === "removed" ? " grayscale-50 opacity-50" : "")
-        }
-      >
-        <div className={"rounded-xl p-1 " + s.barStyle}></div>
-        <div className="px-1 text-left">
-          <p className="flex flex-row">
-            <a className={"flex-1 " + s.nameStyle}>{lesson.discipline}</a>
-            {customized && customizationIndicator(customized)}
-          </p>
-          <hr className="my-1 border-white" />
-          <p className={"text-sm " + s.teacherStyle}>{lesson.teacher.name}</p>
-          <p className="flex w-full flex-row items-center">
-            <a className={"flex-1 grow " + s.placeStyle}>
-              {lesson.isOnline
-                ? "Online"
-                : `${lesson.building} - ${lesson.room}`}
-            </a>
-            {lesson.subgroup && (
-              <a className={s.subgroupStyle}>Подгруппа: {lesson.subgroup}</a>
-            )}
-            {lesson.isIet && <a className={s.ietStyle}>ИОТ</a>}
-          </p>
-        </div>
-      </div>
-    )
+    return <LessonCard lesson={lesson} customized={customized} />
 
   function toggleLessonHidden() {
     toggleHidden.mutate()
@@ -294,35 +252,11 @@ export function ScheduleSingleLessonInteractive({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <div
-          key={lesson.id}
-          className={
-            "flex-1 cursor-pointer " +
-            s.cardStyle +
-            (lesson.customized?.hidden ? " grayscale-50 opacity-50" : "")
-          }
-        >
-          <div className={"rounded-xl p-1 " + s.barStyle}></div>
-          <div className="px-1 text-left">
-            <p className="flex flex-row">
-              <a className={"flex-1 " + s.nameStyle}>{lesson.discipline}</a>
-              {customized && customizationIndicator(customized)}
-            </p>
-            <hr className="my-1 border-white" />
-            <p className={"text-sm " + s.teacherStyle}>{lesson.teacher.name}</p>
-            <p className="flex w-full flex-row items-center">
-              <a className={"flex-1 grow " + s.placeStyle}>
-                {lesson.isOnline
-                  ? "Online"
-                  : `${lesson.building} - ${lesson.room}`}
-              </a>
-              {lesson.subgroup && (
-                <a className={s.subgroupStyle}>Подгруппа: {lesson.subgroup}</a>
-              )}
-              {lesson.isIet && <a className={s.ietStyle}>ИОТ</a>}
-            </p>
-          </div>
-        </div>
+        <LessonCard
+          lesson={lesson}
+          customized={customized}
+          className="flex-1 cursor-pointer"
+        />
       </DropdownMenuTrigger>
 
       <DropdownMenuContent>

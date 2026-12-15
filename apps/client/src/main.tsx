@@ -13,7 +13,8 @@ import reportWebVitals from "./reportWebVitals.ts"
 
 import { ErrorComponent } from "./components/errorComponent.tsx"
 
-scan({ enabled: true })
+// Dev-only render scanner; keep it out of production bundles.
+scan({ enabled: import.meta.env.DEV })
 
 // Create a new router instance
 
