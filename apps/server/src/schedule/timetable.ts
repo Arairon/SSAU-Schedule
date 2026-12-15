@@ -5,6 +5,7 @@ import {
   getLessonDate,
   getWeekFromDate,
   getCurrentYearId,
+  getRealYearFromId,
 } from "@ssau-schedule/shared/date"
 import { db } from "@/server/db"
 import { lk } from "../ssau/lk"
@@ -72,12 +73,14 @@ export async function generateTimetableDays(
   weekNumber: number,
   lessons: Awaited<ReturnType<typeof getWeekLessons>>,
   subgroup: number | null = null,
+  year?: number, // SSAU academic year id. Defaults to the current academic year
 ): Promise<TimetableDay[]> {
   const days: TimetableDay[] = []
+  const realYear = getRealYearFromId(year ?? getCurrentYearId())
   // Fill base with empty days
   for (let dayNumber = 1; dayNumber <= 6; dayNumber++) {
     // Sundays not supported. Hopefully won't have to add them later...
-    const date = getLessonDate(weekNumber, dayNumber)
+    const date = getLessonDate(weekNumber, dayNumber, realYear)
     const dayTimetable: TimetableDay = {
       // user: user.id,
       week: weekNumber,
@@ -223,6 +226,7 @@ export async function generateTimetable(
   )
 
   const lessons = await getWeekLessons(user, weekNumber, week.groupId, {
+    year,
     ignoreIet: (opts?.ignoreIet ?? false) || isNonPersonal,
     ignorePreferences: isNonPersonal,
     ignoreCustomizations: isNonPersonal,
@@ -241,7 +245,7 @@ export async function generateTimetable(
     days: [],
   }
 
-  timetable.days = await generateTimetableDays(weekNumber, lessons, subgroup)
+  timetable.days = await generateTimetableDays(weekNumber, lessons, subgroup, year)
 
   timetable.hash = getTimetableHash(timetable)
 
@@ -293,7 +297,7 @@ export async function generateTeacherTimetable(
   const teacher = await db.teacher.findUnique({
     where: { id: teacherId },
   })
-  const lessons = await getWeekTeacherLessons(teacherId, weekNumber)
+  const lessons = await getWeekTeacherLessons(teacherId, weekNumber, year)
 
   const timetable: TeacherTimetable = {
     teacherId,
@@ -304,10 +308,15 @@ export async function generateTeacherTimetable(
     hash: "", // Will be set later, after generating the timetable
   }
 
-  timetable.days = await generateTimetableDays(weekNumber, {
-    all: lessons,
-    customLessons: [],
-  })
+  timetable.days = await generateTimetableDays(
+    weekNumber,
+    {
+      all: lessons,
+      customLessons: [],
+    },
+    null,
+    year,
+  )
 
   timetable.hash = getTimetableHash(timetable)
   log.debug(

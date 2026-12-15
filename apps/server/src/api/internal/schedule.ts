@@ -14,7 +14,12 @@ import {
   groupContinousLessons,
   type RequestStateUpdate,
 } from "@ssau-schedule/shared/misc"
-import { getWeekFromDate, semesters } from "@ssau-schedule/shared/date"
+import {
+  getCurrentYearId,
+  getWeekFromDate,
+  getYearIdFromRealYear,
+  semesters,
+} from "@ssau-schedule/shared/date"
 import { streamWithUpdates } from "@/server/lib/apiUpdateStream"
 import { generateTimetableImageHtml } from "@/server/schedule/image"
 import { stringBool } from "@/server/lib/misc"
@@ -38,6 +43,15 @@ const scheduleRequestQuerySchema = z.object({
 type scheduleRequestUpdateCallback = (
   update: RequestStateUpdate<"updatingWeek" | "generatingTimetable" | "error">,
 ) => void
+
+// `year` in queries is a real year (e.g. 2025). Internally SSAU year ids are used.
+function scheduleOpts(query: z.infer<typeof scheduleRequestQuerySchema>) {
+  const { year, ...rest } = query
+  return {
+    ...rest,
+    year: year !== undefined ? getYearIdFromRealYear(year) : undefined,
+  }
+}
 
 type scheduleImageRequestUpdateCallback = (
   update: RequestStateUpdate<
@@ -92,7 +106,7 @@ async function* streamedScheduleResponse(ctx: {
   >(
     (onUpdate) =>
       schedule.getTimetable(user, query.week, {
-        ...query,
+        ...scheduleOpts(query),
         onUpdate,
       }),
     (result) => result,
@@ -108,7 +122,11 @@ export const app = new Elysia()
       })
       if (!user) return status(404, "User not found")
 
-      const timetable = await schedule.getTimetable(user, query.week, query)
+      const timetable = await schedule.getTimetable(
+        user,
+        query.week,
+        scheduleOpts(query),
+      )
       return timetable as Timetable & { diff: TimetableDiff | null }
     },
     {
@@ -127,7 +145,7 @@ export const app = new Elysia()
       if (!user) return status(404, "User not found")
 
       const { timetable, image, requestInfo } =
-        await schedule.getTimetableWithImage(user, query.week, query)
+        await schedule.getTimetableWithImage(user, query.week, scheduleOpts(query))
       return {
         timetable,
         image: Object.assign(image, { data: image.data.toString("base64") }),
@@ -158,7 +176,7 @@ export const app = new Elysia()
       >(
         (onUpdate) =>
           schedule.getTimetableWithImage(user, query.week, {
-            ...query,
+            ...scheduleOpts(query),
             onUpdate,
           }),
         (result) => ({
@@ -184,7 +202,11 @@ export const app = new Elysia()
       })
       if (!user) return status(404, "User not found")
 
-      const timetable = await schedule.getTimetable(user, query.week, query)
+      const timetable = await schedule.getTimetable(
+        user,
+        query.week,
+        scheduleOpts(query),
+      )
       const html = await generateTimetableImageHtml(timetable, {
         stylemap: query.stylemap,
         showTeacher: query.showTeacher,
@@ -213,7 +235,7 @@ export const app = new Elysia()
       const { image } = await schedule.getTimetableWithImage(
         user,
         query.week,
-        query,
+        scheduleOpts(query),
       )
 
       set.headers["content-type"] = "image/png"
@@ -235,18 +257,23 @@ export const app = new Elysia()
       if (!user) return status(404, "User not found")
       if (!user.groupId) return status(400, "User has no groupId")
 
+      const year = getCurrentYearId()
       const now = new Date()
       const currentWeek = getWeekFromDate(now)
-      const semester = currentWeek < semesters.second.start ? semesters.fisrt : semesters.second
+      const semester =
+        currentWeek < semesters.second.start
+          ? semesters.first
+          : semesters.second
 
       for (let i = 0; i < 5; i++) {
         const weekNumber = semester.end - i
-        await schedule.getTimetable(user, weekNumber)
+        await schedule.getTimetable(user, weekNumber, { year })
       }
 
       const exams: TimetableLesson[] = (
         await db.lesson.findMany({
           where: {
+            year,
             groups: {
               some: {
                 id: user.groupId,

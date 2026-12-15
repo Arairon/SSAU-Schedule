@@ -1,4 +1,4 @@
-import { getWeekFromDate } from "@ssau-schedule/shared/date"
+import { getCurrentYearId, getWeekFromDate } from "@ssau-schedule/shared/date"
 import type {
   DrawableDay,
   DrawableLesson,
@@ -34,7 +34,7 @@ function generateExampleLesson(type: LessonType, slot: number): DrawableLesson {
 export function generateExampleTimetable(): DrawableTimetable {
   const now = new Date()
   const week = getWeekFromDate(now)
-  const year = now.getFullYear()
+  const year = getCurrentYearId() // SSAU academic year id
 
   let lessonTypeCounter = 0
   function getType() {

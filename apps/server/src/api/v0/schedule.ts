@@ -2,6 +2,7 @@ import { db } from "@/server/db"
 import { findGroup } from "@/server/ssau/search"
 import { schedule } from "@/server/schedule/requests"
 import { detectImageMimeType } from "@ssau-schedule/shared/utils"
+import { getYearIdFromRealYear } from "@ssau-schedule/shared/date"
 import type { WithAuth } from "./auth"
 import Elysia from "elysia"
 import z from "zod"
@@ -37,6 +38,10 @@ export const app = new Elysia<"/schedule", WithAuth>({ prefix: "/schedule" })
       const timetable = await schedule.getTimetable(user, query.week, {
         ignoreCached: true,
         groupId: (groupId ?? 0) || undefined,
+        year:
+          query.year !== undefined
+            ? getYearIdFromRealYear(query.year)
+            : undefined,
       })
 
       return timetable as TimetableWithDiff
@@ -46,6 +51,7 @@ export const app = new Elysia<"/schedule", WithAuth>({ prefix: "/schedule" })
         week: z.coerce.number().optional().default(0),
         group: z.string().optional(),
         groupId: z.coerce.number().optional(),
+        year: z.coerce.number().optional(), // Real year, e.g. 2025
       }),
     },
   )

@@ -8,7 +8,7 @@ import {
   formatTimeDelta,
   getPersonShortname,
 } from "@ssau-schedule/shared/utils"
-import { getCurrentYearId, getRealYearFromId, getWeekFromDate } from "@ssau-schedule/shared/date"
+import { getWeekFromDate, resolveCalendarYear } from "@ssau-schedule/shared/date"
 import { env } from "@/bot/env"
 import {
   formatLesson,
@@ -266,7 +266,7 @@ export async function sendTimetable(
           userId: user?.id ?? undefined,
           week: weekNumber,
           groupId: group?.id ?? undefined,
-          teacherId: teacherId! ?? undefined,
+          teacherId: teacherId! ?? undefined, // type checker is refusing number|undefined and yet ?? undefined is acceptable
           stylemap: preferences.theme,
           forceUpdate: !!forceUpdate,
         },
@@ -569,9 +569,11 @@ export async function initSchedule(bot: Bot<Context>) {
         else return sendSelector(ctx, groupIds, "group")
       }
     }
-    const weekArg = /^.* (\d+)(?: .*)?$/.exec(ctx.message.text)?.at(1) ?? "nan"
-    let week = 0
-    if (weekArg && !Number.isNaN(Number(weekArg.trim()))) week = Number(weekArg)
+    const weekArg = ctx.message.text
+      .split(/\s+/)
+      .slice(1)
+      .find((arg) => /^\d{1,2}$/.test(arg))
+    const week = weekArg ? Number(weekArg) : 0
 
     // if (!groupId && ctx.chat.type !== "private") {
     //   return sendGroupTimetable(ctx, week);
@@ -685,8 +687,7 @@ ${generateTextLessonList(day.lessons, { showWindows: true })}
     if (Number.isNaN(day) || Number.isNaN(month)) {
       return ctx.reply("Ошибка: неверный формат даты")
     }
-    let year = getRealYearFromId(getCurrentYearId())
-    if (month < 7) year++
+    const year = resolveCalendarYear(month)
     const date = new Date(year, month - 1, day)
     const dateStr = date.toLocaleDateString("ru-RU", {
       weekday: "long",

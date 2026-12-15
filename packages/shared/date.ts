@@ -1,31 +1,37 @@
-const FIRST_STUDY_DAY = new Date("1970-01-01T00:00:00.000"); // No Z for TZ compliance
+// An academic year is identified by the calendar year in which it starts
+// (e.g. academic year 2026 spans September 2026 .. August 2027).
+// SSAU internally tracks years as `yearId = realYear - 2011`. Blame SSAU.
+//
+// All functions taking a `year` expect this starting real year.
+// Functions where the year is optional fall back to the current academic year.
 
-function getFirstStudyDay(year?: number) {
-  const today = new Date();
-  let targetYear = year ?? today.getFullYear();
-  if (!year) {
-    if (today.getMonth() < 7) {
-      targetYear -= 1; // if earlier than august - use previous year
-    }
-  }
-  const firstStudyDay = new Date("1970-01-01T00:00:00.000");
-  firstStudyDay.setFullYear(targetYear);
-  firstStudyDay.setMonth(8, 1);
-  if (firstStudyDay.getDay() === 7) firstStudyDay.setDate(2); // If September 1st is Sunday, move to September 2nd (Monday)
-  return firstStudyDay
+export function getFirstStudyDay(realYear: number): Date {
+  const firstStudyDay = new Date("1970-01-01T00:00:00.000"); // No Z for TZ compliance
+  firstStudyDay.setFullYear(realYear);
+  firstStudyDay.setMonth(8, 1); // September 1st
+  if (firstStudyDay.getDay() === 0)
+    firstStudyDay.setDate(2); // If September 1st is Sunday, move to September 2nd (Monday)
+  return firstStudyDay;
 }
 
-function initFirstStudyDay() {
-  FIRST_STUDY_DAY.setTime(getFirstStudyDay().getTime());
+export type AcademicYear = {
+  yearId: number
+  realYear: number
+  startDate: Date
 }
 
-initFirstStudyDay();
+export function getAcademicYear(date: Date = new Date()): AcademicYear {
+  let realYear = date.getFullYear();
+  if (date.getMonth() < 7) realYear -= 1; // earlier than august - use previous year
+  return {
+    yearId: realYear - 2011,
+    realYear,
+    startDate: getFirstStudyDay(realYear),
+  };
+}
 
 export function getCurrentYearId() {
-  const today = new Date();
-  let year = today.getFullYear();
-  if (today.getMonth() < 7) year -= 1; // if earlier than august - use previous year
-  return year - 2011; // Constant. Blame SSAU
+  return getAcademicYear().yearId;
 }
 
 export function getRealYearFromId(yearId: number) {
@@ -38,15 +44,30 @@ export function getYearIdFromRealYear(year: number) {
   return year - 2011; // Constant. Blame SSAU
 }
 
-export function getWeekFromDate(date: Date, options?: { unclamped?: boolean }) {
+// Calendar year for a given month (1-based) within an academic year.
+// e.g. for academic year 2026: January..June resolve to 2027, July..December to 2026.
+export function resolveCalendarYear(
+  month: number,
+  academicRealYear: number = getAcademicYear().realYear,
+) {
+  return month < 7 ? academicRealYear + 1 : academicRealYear
+}
+
+export function formatAcademicYear(realYear: number) {
+  return `${realYear}/${String((realYear + 1) % 100).padStart(2, "0")}`
+}
+
+export function getWeekFromDate(
+  date: Date,
+  options?: { year?: number; unclamped?: boolean },
+) {
   const dt = new Date(date);
   dt.setHours(0, 0, 0, 0);
   // Thursday in current week decides the year.
   dt.setDate(dt.getDate() + 3 - ((dt.getDay() + 6) % 7));
-  //
-  const week1 = FIRST_STUDY_DAY;
-  // if July or earlier use previous year
-  // if (dt.getMonth() < 7) week1.setFullYear(week1.getFullYear() - 1); // Handled in FIRST_STUDY_DAY
+  const week1 = options?.year
+    ? getFirstStudyDay(options.year)
+    : getAcademicYear(dt).startDate;
   // Adjust to Thursday in week 1 and count number of weeks from date to week1.
   const weekNumber =
     1 +
@@ -57,19 +78,27 @@ export function getWeekFromDate(date: Date, options?: { unclamped?: boolean }) {
       7,
     );
   if (options?.unclamped) return weekNumber;
-  if (weekNumber > 52) return 52;
-  if (weekNumber < 1) return 1;
-  return weekNumber;
+  return Math.min(Math.max(weekNumber, 1), 52);
 }
 
-// TODO: Year support. Everywhere.
-export function getLessonDate(weekNumber: number, weekDay: number) {
-  const dayOne = new Date(FIRST_STUDY_DAY);
+export function getLessonDate(
+  weekNumber: number,
+  weekDay: number,
+  year?: number,
+) {
+  const dayOne = getFirstStudyDay(year ?? getAcademicYear().realYear);
   const delta =
     86400_000 *
-    ((weekNumber - 1) * 7 + weekDay - 1 - (FIRST_STUDY_DAY.getDay() - 1));
-  const date = new Date(dayOne.getTime() + delta);
-  return date;
+    ((weekNumber - 1) * 7 + weekDay - 1 - (dayOne.getDay() - 1));
+  return new Date(dayOne.getTime() + delta);
+}
+
+// Monday..Saturday of the given week
+export function getWeekDateRange(weekNumber: number, year?: number) {
+  const begin = getLessonDate(weekNumber, 1, year);
+  const end = getLessonDate(weekNumber, 6, year);
+  end.setHours(23, 59, 59, 999);
+  return { begin, end };
 }
 
 export function isSameDay(date1: Date, date2: Date) {
@@ -84,8 +113,8 @@ export function isSameDay(date1: Date, date2: Date) {
 }
 
 export const semesters = {
-  fisrt: {
-    start: 0,
+  first: {
+    start: 1,
     end: 22
   } as const,
   second: {

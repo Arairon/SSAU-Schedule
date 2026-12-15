@@ -2,7 +2,7 @@ import { type MessageEntity } from "grammy/types"
 import { AsyncTask, CronJob } from "toad-scheduler"
 import { db } from "@/server/db"
 import log from "@/server/logger"
-import { getWeekFromDate } from "@ssau-schedule/shared/date"
+import { getCurrentYearId, getWeekFromDate } from "@ssau-schedule/shared/date"
 import { schedule } from "../schedule/requests"
 import { TimeSlotMap } from "@ssau-schedule/shared/timeSlotMap"
 import { scheduleMessage } from "./misc"
@@ -139,7 +139,7 @@ export async function dailyUpdate() {
   // const monthAgo = new Date(Date.now() - 30 * 24 * 3600_000);
   const today = new Date(Date.now() + 42200_000) // add half a day to ensure 'today' and not 'tonight'
   today.setHours(7, 0) // 7 AM in Europe/Samara
-  // const year = getCurrentYearId();
+  const year = getCurrentYearId() // Pin the academic year for the whole run
   const rawWeekNumber =
     getWeekFromDate(now, { unclamped: true }) + (now.getDay() === 0 ? 1 : 0) // sunday is considered next week
   const shouldScheduleDailyNotifications =
@@ -223,18 +223,20 @@ export async function dailyUpdate() {
       const currentWeek = await schedule.getTimetableWithImage(
         user,
         weekNumber,
-        { forceUpdate: isAuthed, loggingTag: "dUpd" },
+        { year, forceUpdate: isAuthed, loggingTag: "dUpd" },
       )
       const nextWeek = await schedule.getTimetableWithImage(
         user,
         weekNumber + 1,
-        { forceUpdate: isAuthed, loggingTag: "dUpd" },
+        { year, forceUpdate: isAuthed, loggingTag: "dUpd" },
       )
 
       await schedule.pregenerateImagesForUser(user, weekNumber + 2, 6, {
+        year,
         loggingTag: "dUpd",
       }) // For now generously pregenerate whole 2 months
       await schedule.pregenerateImagesForUser(user, weekNumber - 1, -2, {
+        year,
         loggingTag: "dUpd",
       }) // and 2 previous weeks for smoother scroll
 
@@ -262,7 +264,7 @@ export async function dailyUpdate() {
 
       if (shouldScheduleDailyNotifications) {
         // DailyUpd bumps week number to 1 even if it's 0, which will cause double notifications on the first week of the year.
-        await scheduleDailyNotificationsForUser(user, weekNumber)
+        await scheduleDailyNotificationsForUser(user, weekNumber, year)
       } else {
         log.debug(
           `Skipping daily notifications because week number is actually ${rawWeekNumber} and not ${weekNumber}`,
@@ -323,6 +325,7 @@ async function scheduleLessonChangeNotifications(
 export async function scheduleDailyNotificationsForUser(
   user: User,
   week?: number,
+  year?: number, // SSAU academic year id
 ) {
   // const today = new Date(Date.now() + 6 * 3600_000); // add 6h to ensure 'today' and not 'tonight'
   const today = new Date()
@@ -356,6 +359,7 @@ export async function scheduleDailyNotificationsForUser(
   }
 
   const timetable = await schedule.getTimetable(user, weekNumber, {
+    year,
     loggingTag: "dNf",
   })
   timetable.days.map(

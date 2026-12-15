@@ -7,6 +7,7 @@ import { lk } from "./lk"
 import {
   getCurrentYearId,
   getLessonDate,
+  getRealYearFromId,
   getWeekFromDate,
   getYearIdFromRealYear,
 } from "@ssau-schedule/shared/date"
@@ -142,6 +143,7 @@ async function updateWeekFromRasp(
   const data = res.value
 
   const knownLessons = await getWeekLessons(user, weekNumber, undefined, {
+    year: week.year,
     ignoreIet: true,
     ignorePreferences: true,
   })
@@ -220,7 +222,12 @@ async function updateWeekFromRasp(
           room: lesson.room,
           weekNumber: day.week,
           weekday: day.weekday,
-          date: getLessonDate(day.week, day.weekday),
+          year: week.year,
+          date: getLessonDate(
+            day.week,
+            day.weekday,
+            getRealYearFromId(week.year),
+          ),
           beginTime: lesson.beginTime,
           endTime: lesson.endTime,
           validUntil: lessonValidUntilDate,
@@ -229,7 +236,8 @@ async function updateWeekFromRasp(
         const { week: lessonWeek, ...lessonData } = lessonInfo
         const updatedLesson = await db.lesson.upsert({
           where: {
-            discipline_type_weekNumber_weekday_dayTimeSlot_teacherId: {
+            year_discipline_type_weekNumber_weekday_dayTimeSlot_teacherId: {
+              year: week.year,
               discipline,
               type: lesson.type,
               weekNumber: day.week,
@@ -395,6 +403,7 @@ async function updateWeekFromLk(user: User, week: WeekObject, opts?: { groupId?:
 
   // Process week
   const knownLessons = await getWeekLessons(user, weekNumber, undefined, {
+    year: week.year,
     ignoreIet: false, // Get known lessons regardless of iet. They will be filtered out later
     ignorePreferences: true,
   })
@@ -467,7 +476,11 @@ async function updateWeekFromLk(user: User, week: WeekObject, opts?: { groupId?:
     }
 
     for (const lessonInfo of lessonList.weeks) {
-      const date = getLessonDate(lessonInfo.week, info.weekday)
+      const date = getLessonDate(
+        lessonInfo.week,
+        info.weekday,
+        getRealYearFromId(week.year),
+      )
       const timeslot = TimeSlotMap[info.dayTimeSlot]
       const weekInfo = {
         ssauId: lessonInfo.id,
@@ -475,6 +488,7 @@ async function updateWeekFromLk(user: User, week: WeekObject, opts?: { groupId?:
         building: lessonInfo.building?.name,
         room: lessonInfo.room?.name,
         weekNumber: lessonInfo.week,
+        year: week.year,
         date: date,
         beginTime: new Date(date.getTime() + timeslot.beginDelta),
         endTime: new Date(date.getTime() + timeslot.endDelta),
@@ -506,7 +520,8 @@ async function updateWeekFromLk(user: User, week: WeekObject, opts?: { groupId?:
       const { groups, ...obj } = lesson
       const updatedLesson = await db.lesson.upsert({
         where: {
-          discipline_type_weekNumber_weekday_dayTimeSlot_teacherId: {
+          year_discipline_type_weekNumber_weekday_dayTimeSlot_teacherId: {
+            year: lesson.year,
             discipline: lesson.discipline,
             type: lesson.type,
             weekNumber: lesson.weekNumber,
@@ -590,7 +605,11 @@ async function updateWeekFromLk(user: User, week: WeekObject, opts?: { groupId?:
       }
 
       for (const lessonInfo of lessonList.weeks) {
-        const date = getLessonDate(lessonInfo.week, info.weekday)
+        const date = getLessonDate(
+          lessonInfo.week,
+          info.weekday,
+          getRealYearFromId(week.year),
+        )
         const timeslot = TimeSlotMap[info.dayTimeSlot]
         const individualInfo = {
           ssauId: lessonInfo.id,
@@ -598,6 +617,7 @@ async function updateWeekFromLk(user: User, week: WeekObject, opts?: { groupId?:
           building: lessonInfo.building?.name,
           room: lessonInfo.room?.name,
           weekNumber: lessonInfo.week,
+          year: week.year,
           date: date,
           beginTime: new Date(date.getTime() + timeslot.beginDelta),
           endTime: new Date(date.getTime() + timeslot.endDelta),
@@ -629,7 +649,8 @@ async function updateWeekFromLk(user: User, week: WeekObject, opts?: { groupId?:
         const { flows, ...obj } = lesson
         const updatedLesson = await db.lesson.upsert({
           where: {
-            discipline_type_weekNumber_weekday_dayTimeSlot_teacherId: {
+            year_discipline_type_weekNumber_weekday_dayTimeSlot_teacherId: {
+              year: lesson.year,
               discipline: lesson.discipline,
               type: lesson.type,
               weekNumber: lesson.weekNumber,

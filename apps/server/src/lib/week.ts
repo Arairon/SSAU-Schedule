@@ -85,13 +85,14 @@ export async function getWeekLessons(
   week: number,
   groupId?: number,
   opts?: {
-    year?: number // TODO: Year support. Everywhere.
+    year?: number // SSAU academic year id. Defaults to the current academic year
     ignoreIet?: boolean
     ignorePreferences?: boolean
     ignoreCustomizations?: boolean
   },
 ) {
   const preferences = getUserPreferences(user)
+  const year = opts?.year ?? getCurrentYearId()
   if (!(groupId || user.groupId)) {
     log.error(`Groupless user requested an update`, { user: user.id })
     void lk.updateUserInfo(user)
@@ -111,6 +112,7 @@ export async function getWeekLessons(
   const now = new Date()
   const lessons = await db.lesson.findMany({
     where: {
+      year,
       weekNumber: week,
       validUntil: { gt: now },
       groups: { some: { id: groupId ?? user.groupId! } },
@@ -174,6 +176,7 @@ export async function getWeekLessons(
     .filter((i) => i !== null)
   const replacedLessons = await db.lesson.findMany({
     where: {
+      year,
       id: { in: customLessonTargetIds },
     },
     include: { groups: true, teacher: true },
@@ -186,6 +189,7 @@ export async function getWeekLessons(
 
   const ietLessons = await db.lesson.findMany({
     where: {
+      year,
       weekNumber: week,
       validUntil: { gt: new Date() },
       flows: { some: { user: { some: { id: user.id } } } },
@@ -200,9 +204,14 @@ export async function getWeekLessons(
   }
 }
 
-export async function getWeekTeacherLessons(teacherId: number, week: number) {
+export async function getWeekTeacherLessons(
+  teacherId: number,
+  week: number,
+  year?: number, // SSAU academic year id. Defaults to the current academic year
+) {
   const lessons = await db.lesson.findMany({
     where: {
+      year: year ?? getCurrentYearId(),
       weekNumber: week,
       validUntil: { gt: new Date() },
       teacherId: teacherId,

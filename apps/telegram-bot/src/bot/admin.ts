@@ -381,7 +381,7 @@ ${serverVersion}
           if (args[1]) {
             state.admin[args[0]] = ["true", "1"].includes(args[1].toLowerCase())
           }
-          return ctx.reply(`forwardDms = ${state.admin.forwardDms}`)
+          return ctx.reply(`<pre>${args[0]} = ${state.admin[args[0]]}</pre>`, { parse_mode: "HTML" })
         }
         return ctx.reply("<pre>" + JSON.stringify(state, null, 2) + "</pre>", { parse_mode: "HTML" })
       }

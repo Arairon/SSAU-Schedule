@@ -7,7 +7,7 @@ import type {
   DrawableLesson,
 } from "@ssau-schedule/shared/timetable"
 import { formatBigInt, getPersonShortname } from "@ssau-schedule/shared/utils"
-import { getLessonDate } from "@ssau-schedule/shared/date"
+import { getLessonDate, getRealYearFromId } from "@ssau-schedule/shared/date"
 import log from "@/server/logger"
 import { env } from "@/server/env"
 import { getStylemap } from "@ssau-schedule/shared/themes/index"
@@ -299,7 +299,11 @@ export async function generateTimetableImageHtml(
   const cols: (string | null)[][] = []
   let colHeight = 0
   for (const day of timetable.days) {
-    const date = getLessonDate(day.week, day.weekday)
+    const date = getLessonDate(
+      day.week,
+      day.weekday,
+      getRealYearFromId(timetable.year),
+    )
     page.push(
       format(HTML_HEADER_WEEKDAY, {
         weekday: WEEKDAYS[day.weekday].short,
