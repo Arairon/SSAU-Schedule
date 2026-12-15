@@ -1,5 +1,6 @@
 import { retrieveRawInitData } from "@tma.js/sdk-react"
 import { treaty } from "@elysiajs/eden"
+import type { Timetable } from "@ssau-schedule/shared/timetable"
 import type { ScheduleServerApp } from "@ssau-schedule/server/src/index"
 import type { CustomizationData } from "@/client/lib/types"
 
@@ -35,16 +36,19 @@ export async function getSchedule({
   week,
   group,
   groupId,
+  teacherId,
 }: {
   week?: number
   group?: string
   groupId?: number
+  teacherId?: number
 }) {
   const res = await api.v0.schedule.get({
     query: {
       week: week ?? 0,
       group,
       groupId,
+      teacherId,
     },
   })
 
@@ -52,7 +56,24 @@ export async function getSchedule({
     throw new Error("Failed to fetch schedule: " + res)
   }
 
-  return res.data
+  // Teacher timetables share the days/week shape but lack weekId/groupId,
+  // so the server returns a union; the viewer only needs the common parts.
+  return res.data as unknown as Timetable
+}
+
+export type SearchResult = { id: number; name: string; type: "group" | "teacher" }
+
+export async function searchGroupsAndTeachers({ query }: { query: string }) {
+  const req = await api.v0.search.get({
+    headers: { authorization: getAuthHeader() },
+    query: { query },
+  })
+
+  if (req.status !== 200) {
+    throw new Error("Search failed: " + req)
+  }
+
+  return req.data ?? []
 }
 
 export async function getCurrentUser() {
