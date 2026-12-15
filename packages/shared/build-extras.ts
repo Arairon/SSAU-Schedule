@@ -1,4 +1,4 @@
-import { getCommitHash } from "./git.js";
+import { getCommitHash } from "./git";
 
 type BuildInfo = {
   commitHash: string | null;

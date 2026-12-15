@@ -1,4 +1,4 @@
-import type { StyleMapConfig } from "./types.js";
+import type { StyleMapConfig } from "./types";
 
 export const SCHEDULE_STYLEMAP_NEON: StyleMapConfig = {
   name: "neon",

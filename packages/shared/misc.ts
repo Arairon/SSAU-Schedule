@@ -1,7 +1,7 @@
-import { formatSentence, getPersonShortname } from "./utils.js";
-import { TimeSlotMap } from "./timeSlotMap.js";
-import type { LessonType, TimetableDiff, TimetableLesson } from "./timetable.js";
-import { getWeekFromDate } from "./date.js";
+import { formatSentence, getPersonShortname } from "./utils";
+import { TimeSlotMap } from "./timeSlotMap";
+import type { LessonType, TimetableDiff, TimetableLesson } from "./timetable";
+import { getWeekFromDate } from "./date";
 
 export const LessonTypeIcon: Record<LessonType, string> = {
   Lection: "📗",
