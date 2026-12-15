@@ -13,8 +13,13 @@ import {
 import { toast } from "sonner"
 import { Button } from "@/client/components/ui/button"
 import { getSchedule } from "@/client/api/api"
+import ScheduleViewer from "@/client/components/ScheduleViewer"
 import ScheduleViewerWithEditor from "@/client/components/ScheduleViewerWithEditor"
 import useAuth, { useAuthState } from "@/client/hooks/useAuth"
+
+// Custom lesson editing is disabled for the `webapp-messing-around` branch.
+// Set to `true` to restore ScheduleViewerWithEditor (edit/add/delete lessons).
+const CUSTOM_LESSON_EDITING_ENABLED = false
 
 export const Route = createFileRoute("/schedule")({
   component: App,
@@ -109,8 +114,10 @@ function Schedule() {
         </div>
       )
     }
-    return <ScheduleViewerWithEditor schedule={data} />
-    // return <ScheduleViewer schedule={data} />
+    if (CUSTOM_LESSON_EDITING_ENABLED) {
+      return <ScheduleViewerWithEditor schedule={data} />
+    }
+    return <ScheduleViewer schedule={data} />
   }
 
   return (
