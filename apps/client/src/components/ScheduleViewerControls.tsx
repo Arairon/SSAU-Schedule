@@ -290,7 +290,7 @@ export default function ScheduleViewerControls({
           >
             {searchOpen ? <XIcon /> : <SearchIcon />}
           </Button>
-          <div className="hidden min-w-0 flex-1 items-center sm:flex">
+          <div className="hidden min-w-0 flex-2 items-center sm:flex">
             <SearchBox
               onSelect={handleSelect}
               activeView={activeView}
@@ -305,7 +305,7 @@ export default function ScheduleViewerControls({
         <div className="flex flex-1 flex-row justify-end gap-1">
           {/* Settings: icon-only on small screens, expands with a label on larger ones */}
           <Button
-            className="border-2 sm:min-w-16 sm:flex-1"
+            className="border-2 sm:min-w-16 sm:flex-2"
             onClick={() => onOpenSettings?.()}
           >
             <Settings2Icon />{" "}

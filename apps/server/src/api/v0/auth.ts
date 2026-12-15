@@ -9,6 +9,7 @@ import {
 import Elysia from "elysia"
 import jwt, { type SignOptions } from "jsonwebtoken"
 import z from "zod"
+import { issueAccessTokenCookie } from "@/server/lib/authCookie"
 
 export type AuthData = {
   userId: number
@@ -69,24 +70,11 @@ export const auth = new Elysia()
       cookie: { accessToken, refreshToken },
       set,
     }): Promise<{ auth: AuthData }> => {
-      const accessTokenCookieOptions = {
-        path: "/api/v0",
-        httpOnly: true,
-        sameSite: "lax" as const,
-        secure: env.NODE_ENV === "production",
-        secrets: env.SCHED_SERVER_JWT_SECRET,
-      }
-
       function issueAccessToken(
         auth: Exclude<AuthData, null>,
         expiresIn: SignOptions["expiresIn"],
       ) {
-        accessToken.set({
-          value: jwt.sign(auth as object, env.SCHED_SERVER_JWT_SECRET, {
-            expiresIn,
-          }),
-          ...accessTokenCookieOptions,
-        })
+        issueAccessTokenCookie(accessToken, auth, expiresIn)
       }
 
       if (accessToken.value) {

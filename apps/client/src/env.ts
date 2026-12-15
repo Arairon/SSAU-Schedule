@@ -14,6 +14,8 @@ export const env = createEnv({
 
   client: {
     VITE_APP_TITLE: z.string().min(1).optional(),
+    // Bot username (without @) used to build t.me deep links for login
+    VITE_BOT_USERNAME: z.string().optional(),
   },
 
   /**

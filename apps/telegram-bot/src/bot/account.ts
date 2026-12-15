@@ -52,6 +52,43 @@ ${env.SCHED_BOT_ADMIN_CONTACT !== "@arairon" ? `Администратор бо�
 
 export const accountCommands = new CommandGroup<Context>()
 
+/**
+ * Flow "webapp -> bot": the webapp mints a code (POST /api/v0/tg-login/start),
+ * the user sends it to the bot as /start <code>, the bot binds the code to the
+ * sender's tgId and the webapp's poll request resolves.
+ */
+function extractStartPayload(ctx: Context): string | null {
+  const text = ctx.message?.text ?? ""
+  return /^\/start(?:@\S+)?\s+(\S+)\s*$/.exec(text)?.[1] ?? null
+}
+
+async function claimWebappLoginCode(ctx: Context, userId: number, code: string) {
+  const res = await api.tgLogin.claim
+    .post({ code, tgId: userId as unknown as bigint })
+    .catch((e: unknown) => {
+      log.error(
+        `Failed to claim a webapp login code: ${JSON.stringify(e)}`,
+        { user: userId },
+      )
+      return null
+    })
+
+  if (!res) {
+    return ctx.reply(
+      `Не удалось связаться с сервером, попробуйте позже или свяжитесь с администратором бота`,
+    )
+  }
+  if (res.status === 200) {
+    return ctx.reply(
+      `✅ Код подтверждён! Веб приложение в вашем браузере скоро авторизуется автоматически.\nЕсли этого не произошло - сгенерируйте новый код на сайте.`,
+      { link_preview_options: { is_disabled: true } },
+    )
+  }
+  return ctx.reply(
+    `Этот код недействителен, устарел или уже был использован.\nСгенерируйте новый на сайте и попробуйте снова.`,
+  )
+}
+
 export async function initAccount(bot: Bot<Context>) {
   const commands = accountCommands
 
@@ -63,6 +100,8 @@ export async function initAccount(bot: Bot<Context>) {
         parse_mode: "HTML",
       })
     }
+    const payload = extractStartPayload(ctx)
+    if (payload) return claimWebappLoginCode(ctx, userId, payload)
     return start(ctx, userId)
   })
 
@@ -241,13 +280,34 @@ ${env.SCHED_BOT_ADMIN_CONTACT !== "@arairon" ? `Администратор бо�
         "Веб приложение всё ещё в разработке. Очень надеюсь что скоро смогу его выпустить, но на данный момент оно слишком сырое. Простите :D",
       )
     }
+    // Flow "bot -> webapp": mint a pre-authorized code so the user can open
+    // the webapp in a regular browser without a Mini App session.
+    let browserLoginBlock = ""
+    const userId = ctx.from?.id
+    if (userId) {
+      const res = await api.tgLogin.create
+        .post({ tgId: userId as unknown as bigint })
+        .catch((e: unknown) => {
+          log.error(
+            `Failed to create a webapp login code: ${JSON.stringify(e)}`,
+            { user: userId },
+          )
+          return null
+        })
+      if (res?.status === 200 && res.data) {
+        const loginUrl = `https://${env.SCHED_APP_DOMAIN}/login?code=${res.data.code}`
+        const minutes = Math.max(1, Math.floor(res.data.expiresIn / 60))
+        browserLoginBlock = `\n\nОткрыть в браузере (код действителен ~${minutes} мин.):\n${loginUrl}`
+      }
+    }
     return ctx.reply(
-      "Переход в веб приложение\n(Веб приложение специально не добавлено как отдельная кнопка в боте, т.к. приоритет всё же на команды)",
+      `Переход в веб приложение\n(Веб приложение специально не добавлено как отдельная кнопка в боте, т.к. приоритет всё же на команды)${browserLoginBlock}`,
       {
         reply_markup: new InlineKeyboard().webApp(
           "Открыть",
           `https://${env.SCHED_APP_DOMAIN}/tg-wait`,
         ),
+        link_preview_options: { is_disabled: true },
       },
     )
   })

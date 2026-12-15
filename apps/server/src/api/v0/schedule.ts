@@ -67,7 +67,11 @@ export const app = new Elysia<"/schedule", WithAuth>({ prefix: "/schedule" })
         teacherId: z.coerce.number().optional(), // Mutually exclusive with group/groupId; wins if both are sent
         year: z.coerce.number().optional(), // Real year, e.g. 2025
         ignoreCached: stringBool, // Custom lessons invalidate the cache on change, so caching is safe by default
-      }),
+      }).refine((obj) => {
+        return !(
+          (obj.group || obj.groupId) && (obj.teacherId)
+        )
+      }, { error: "Passing teacherId is not allowed when group/groupId is passed" }),
     },
   )
   .get(

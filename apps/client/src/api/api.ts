@@ -91,6 +91,26 @@ export async function getCurrentUser() {
   return req.data?.user ?? null
 }
 
+export type TgLoginStartResult = {
+  code: string
+  expiresIn: number
+}
+
+export async function startTgLogin(): Promise<TgLoginStartResult | null> {
+  const req = await api.v0.tgLogin.start.post()
+  if (req.status !== 200 || !req.data) return null
+  return req.data
+}
+
+export type TgLoginPollResult = "pending" | "ok" | "gone"
+
+export async function pollTgLogin(code: string): Promise<TgLoginPollResult> {
+  const req = await api.v0.tgLogin.poll({ code }).get()
+  if (req.status !== 200) return "gone"
+  if (req.data?.status === "ok") return "ok"
+  return "pending"
+}
+
 export async function addCustomLesson({
   customizationData,
 }: {
