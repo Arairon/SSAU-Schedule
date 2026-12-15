@@ -1,4 +1,4 @@
-import { useId, useState } from "react"
+import { useId, useRef, useState } from "react"
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -11,28 +11,26 @@ import { Input } from "@/client/components/ui/input"
 
 function SearchInput({
   listId,
-  value,
-  onChange,
   onSubmit,
   className,
   autoFocus = false,
 }: {
   listId: string
-  value: string
-  onChange: (value: string) => void
-  onSubmit: () => void
+  onSubmit: (query: string) => void
   className?: string
   autoFocus?: boolean
 }) {
+  const ref = useRef<HTMLInputElement>(null)
   return (
     <Input
       className={className}
       autoFocus={autoFocus}
       placeholder="6101-09... / Иванов..."
-      value={value}
-      onChange={(e) => onChange(e.currentTarget.value)}
+      ref={ref}
       onKeyDown={(e) => {
-        if (e.key === "Enter") onSubmit()
+        if (e.key === "Enter") {
+          onSubmit(ref.current?.value.trim() ?? "")
+        }
       }}
       list={listId}
     />
@@ -50,7 +48,7 @@ export default function ScheduleViewerControls({
   weekNumber: number
   onPrevWeek: () => void
   onNextWeek: () => void
-  /** Called on Enter (or the small-screen search button) with the trimmed query. Scaffold: group/teacher search is not wired up yet. */
+  /** Called on Enter with the trimmed query. Scaffold: group/teacher search is not wired up yet. */
   onSearch?: (query: string) => void
   /** Scaffold: settings are not implemented yet. */
   onOpenSettings?: () => void
@@ -58,38 +56,26 @@ export default function ScheduleViewerControls({
   searchSuggestions?: Array<string>
 }) {
   const suggestionsId = useId()
-  const [query, setQuery] = useState("")
   const [searchOpen, setSearchOpen] = useState(false)
 
-  function submitSearch() {
-    const trimmed = query.trim()
-    if (trimmed) onSearch?.(trimmed)
+  function submitSearch(query: string) {
+    if (query) onSearch?.(query)
   }
 
   return (
     <>
       {/* Mobile searchbar, toggled by the search button in the controls row */}
       {searchOpen && (
-        <div className="flex flex-row items-center gap-1 px-2 pb-1 sm:hidden">
+        <div className="flex flex-row items-center gap-1 px-2 pb-1 sm:hidden self-stretch">
           <div className="relative flex flex-1 items-center">
             <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <SearchInput
-              className="pl-9"
+              className="pl-9 dark:bg-background"
               listId={suggestionsId}
-              value={query}
-              onChange={setQuery}
               onSubmit={submitSearch}
               autoFocus
             />
           </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Закрыть поиск"
-            onClick={() => setSearchOpen(false)}
-          >
-            <XIcon />
-          </Button>
         </div>
       )}
 
@@ -102,17 +88,16 @@ export default function ScheduleViewerControls({
           <Button
             className="border-2 sm:hidden"
             aria-expanded={searchOpen}
+            aria-label={searchOpen ? "Закрыть поиск" : "Поиск"}
             onClick={() => setSearchOpen((open) => !open)}
           >
-            <SearchIcon />
+            {searchOpen ? <XIcon /> : <SearchIcon />}
           </Button>
           <div className="relative hidden flex-1 items-center sm:flex">
             <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <SearchInput
-              className="pl-9"
+              className="pl-9 dark:bg-background"
               listId={suggestionsId}
-              value={query}
-              onChange={setQuery}
               onSubmit={submitSearch}
             />
           </div>
