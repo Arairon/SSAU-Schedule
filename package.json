@@ -29,6 +29,11 @@
     "lint:server": "bun --filter @ssau-schedule/server lint",
     "lint:bot": "bun --filter @ssau-schedule/telegram-bot lint",
     "lint:relay": "bun --filter @ssau-schedule/telegram-relay lint",
+    "typecheck": "bun typecheck:client & bun typecheck:server & bun typecheck:bot & bun typecheck:relay",
+    "typecheck:client": "bun --filter @ssau-schedule/client typecheck",
+    "typecheck:server": "bun --filter @ssau-schedule/server typecheck",
+    "typecheck:bot": "bun --filter @ssau-schedule/telegram-bot typecheck",
+    "typecheck:relay": "bun --filter @ssau-schedule/telegram-relay typecheck",
     "format": "bun --filter '*' format"
   }
 }

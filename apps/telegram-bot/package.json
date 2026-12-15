@@ -8,6 +8,7 @@
     "compile": "bun build src/index.ts --target bun --compile --outfile dist/index",
     "prod": "bun dist/index.js",
     "lint": "bunx --bun eslint .",
+    "typecheck": "bunx tsc --noEmit",
     "format": "bunx --bun prettier -w . --cache"
   },
   "dependencies": {

@@ -1,5 +1,5 @@
-import { BUILD_INFO } from "./generated/version"
-import { getCommitHash } from "./git"
+import { BUILD_INFO } from "./generated/version.js"
+import { getCommitHash } from "./git.js"
 
 const version = {
   major: 0,

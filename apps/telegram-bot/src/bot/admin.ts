@@ -52,14 +52,15 @@ export async function initAdmin(bot: Bot<Context>) {
         await ctx.reply("Выполняю тестовую задачу")
         return taskTest()
       }
-      case "renotifs": {
-        const res = await api.tasks.invalidateDailyNotificationsForAll
-          .post()
-          .then((res) => res.data)
-        await ctx.reply(`Отменена отправка ${res?.count} уведомлений`)
-        // Fall through to 'notifs'
-      }
+      case "renotifs":
       case "notifs": {
+        // 'renotifs' invalidates all queued notifications before re-queueing them (used to be a fallthrough)
+        if (arg === "renotifs") {
+          const res = await api.tasks.invalidateDailyNotificationsForAll
+            .post()
+            .then((res) => res.data)
+          await ctx.reply(`Отменена отправка ${res?.count} уведомлений`)
+        }
         const msg = await ctx.reply("Запущена постановка уведомлений в очередь")
         const updResult = await api.tasks.scheduleDailyNotificationsForAll
           .post()
@@ -387,7 +388,7 @@ ${serverVersion}
       }
       default:
         cmd satisfies never;
-        ctx.reply(`Unhandled cmd: ${cmd}`)
+        return ctx.reply(`Unhandled cmd: ${String(cmd)}`)
     }
   })
 

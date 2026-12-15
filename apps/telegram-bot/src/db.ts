@@ -1,6 +1,4 @@
 import { Database } from "bun:sqlite";
-import log from "./logger";
-import z from "zod";
 import { mkdirSync } from "node:fs";
 
 function initDb() {

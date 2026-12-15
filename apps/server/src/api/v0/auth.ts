@@ -198,8 +198,7 @@ export const auth = new Elysia()
   )
   .post(
     "/auth/login",
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    async ({ body: { username, password }, status }) => {
+    async ({ status }) => {
       return status(501, "Not implemented yet")
     },
     {

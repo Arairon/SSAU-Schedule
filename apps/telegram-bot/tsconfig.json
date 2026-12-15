@@ -5,7 +5,8 @@
     "moduleResolution": "nodenext",
     "rootDir": "./",
     "paths": {
-      "@/bot/*": ["./src/*"]
+      "@/bot/*": ["./src/*"],
+      "@/server/*": ["../server/src/*"]
     },
     "outDir": "./dist",
     "esModuleInterop": true,

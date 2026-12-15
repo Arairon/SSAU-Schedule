@@ -11,7 +11,7 @@ import {
   getWeekFromDate,
   getYearIdFromRealYear,
 } from "@ssau-schedule/shared/date"
-import { getWeek, getWeekLessons, WeekObject } from "@/server/lib/week"
+import { getWeek, getWeekLessons, type WeekObject } from "@/server/lib/week"
 import log from "@/server/logger"
 import axios from "axios"
 import { WeekResponseSchema } from "./schemas/schedule"
@@ -124,7 +124,6 @@ async function updateWeekFromRasp(
   opts?: { groupId?: number; year?: number; loggingTag?: string },
 ) {
   const now = new Date()
-  const someoneElsesGroup = opts?.groupId && opts.groupId !== user.groupId
   if (week.year !== getCurrentYearId())
     throw new Error("Unable to request Rasp update for a different year")
   const weekNumber = week.number

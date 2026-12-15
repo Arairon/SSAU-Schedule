@@ -10,7 +10,7 @@ import {
   getWeekFromDate,
   getYearIdFromRealYear,
   resolveCalendarYear,
-} from "./date"
+} from "./date.js"
 
 // All dates are constructed in local time, so the tests are TZ-independent.
 

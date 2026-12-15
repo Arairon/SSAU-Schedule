@@ -1,6 +1,6 @@
 import winston, { format } from "winston"
 import "winston-daily-rotate-file"
-import { processObjectForLogging } from "./utils"
+import { processObjectForLogging } from "./utils.js"
 
 const ansicyan = "\x1b[36m"
 const ansigray = "\x1b[38;5;248m"

@@ -10,7 +10,7 @@ import * as cheerio from "cheerio"
 import { ok, err } from "neverthrow"
 import { getCurrentYearId, getLessonDate } from "@ssau-schedule/shared/date"
 import { TimeSlotMap } from "@ssau-schedule/shared/timeSlotMap"
-import { md5, md5int } from "@ssau-schedule/shared/utils"
+import { md5int } from "@ssau-schedule/shared/utils"
 
 type RaspLesson = {
   discipline: string

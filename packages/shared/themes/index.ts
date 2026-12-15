@@ -1,7 +1,7 @@
-import { SCHEDULE_STYLEMAP_LIGHT } from "./light";
-import { SCHEDULE_STYLEMAP_DARK } from "./dark";
-import { SCHEDULE_STYLEMAP_NEON } from "./neon";
-import { lessonTypes, type LessonStyleMap, type StyleMap, type StyleMapConfig } from "./types";
+import { SCHEDULE_STYLEMAP_LIGHT } from "./light.js";
+import { SCHEDULE_STYLEMAP_DARK } from "./dark.js";
+import { SCHEDULE_STYLEMAP_NEON } from "./neon.js";
+import { lessonTypes, type LessonStyleMap, type StyleMap, type StyleMapConfig } from "./types.js";
 
 function parseConfig(config: StyleMapConfig): StyleMap {
   const types: Record<string, LessonStyleMap> = {};

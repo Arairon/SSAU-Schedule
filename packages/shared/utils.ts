@@ -119,7 +119,7 @@ export function processObjectForLogging(obj: unknown, space = 0): string | null 
 
   return JSON.stringify(
     obj,
-    (key, val) => {
+    (_key, val) => {
       if (val && typeof val === "object") {
         if (seen.has(val)) {
           return "[Circular]";

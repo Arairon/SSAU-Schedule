@@ -43,6 +43,33 @@ ${Object.entries(preferences)
 `)
     }
     const field = args.shift()!.toLowerCase()
+    // Handler for the 'group' field. 'notify' with an unknown subfield used to
+    // fall through to this logic, so it is shared between both cases.
+    const handleGroupField = async () => {
+      const arg = args[0]?.trim()
+      if (!arg) {
+        return ctx.reply(
+          `Ваша текущая группа: ${user.group?.name ?? "не установлена"}`,
+        )
+      }
+      const newgroup = await api.ssau.findGroupOrOptions
+        .get({ query: { name: arg } })
+        .then((res) => res.data?.[0])
+      if (!newgroup) {
+        return ctx.reply(
+          `Не удалось найти группу по запросу '${arg}'. Попробуйте более точно указать название группы.`,
+        )
+      }
+      const updated = await api.user
+        .id({ id: user.id })
+        .patch({
+          groupId: newgroup.id,
+        })
+        .then((res) => res.data)
+      await api.cache.week.invalidate.patch({ owner: user.id })
+      await api.cache["user-ics"].invalidate.patch({ userId: user.id })
+      return ctx.reply(`Группа успешно изменена на '${updated!.group!.name}'`)
+    }
     switch (field) {
       case "theme": {
         const themes = Object.keys(stylemaps)
@@ -104,31 +131,11 @@ ${Object.entries(preferences)
             `Установлено время: ${time}с (${(time / 3600).toFixed(2)}ч)`,
           )
         }
+        // Unknown subfield: historically falls through to the 'group' handler
+        return handleGroupField()
       }
       case "group": {
-        const arg = args[0]?.trim()
-        if (!arg) {
-          return ctx.reply(
-            `Ваша текущая группа: ${user.group?.name ?? "не установлена"}`,
-          )
-        }
-        const newgroup = await api.ssau.findGroupOrOptions
-          .get({ query: { name: arg } })
-          .then((res) => res.data?.[0])
-        if (!newgroup) {
-          return ctx.reply(
-            `Не удалось найти группу по запросу '${arg}'. Попробуйте более точно указать название группы.`,
-          )
-        }
-        const updated = await api.user
-          .id({ id: user.id })
-          .patch({
-            groupId: newgroup.id,
-          })
-          .then((res) => res.data)
-        await api.cache.week.invalidate.patch({ owner: user.id })
-        await api.cache["user-ics"].invalidate.patch({ userId: user.id })
-        return ctx.reply(`Группа успешно изменена на '${updated!.group!.name}'`)
+        return handleGroupField()
       }
       default: {
         return ctx.reply("Поле не найдено")
