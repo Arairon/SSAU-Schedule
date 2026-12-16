@@ -2,6 +2,7 @@ import { InlineKeyboard, type Bot, type Context as GrammyContext } from "grammy"
 import { type Conversation, createConversation } from "@grammyjs/conversations"
 
 import type { Context } from "../types"
+import { ignoreError } from "../misc"
 import log from "@/bot/logger"
 import { getPersonShortname } from "@ssau-schedule/shared/utils"
 import { api } from "@/bot/serverClient"
@@ -63,7 +64,7 @@ export async function loginConversation(
         msg.message_id,
         `Вход в личный кабинет отменён`,
       )
-      .catch()
+      .catch(ignoreError)
     return { ok: false, cancelled: true }
   }
 
@@ -85,7 +86,7 @@ export async function loginConversation(
         msg.message_id,
         `Вход в личный кабинет отменён`,
       )
-      .catch()
+      .catch(ignoreError)
     return { ok: false, cancelled: true }
   }
 
@@ -100,7 +101,7 @@ export async function loginConversation(
 Пробуем войти...
     `,
     )
-    .catch()
+    .catch(ignoreError)
   let loginRes = await conversation.external(() =>
     api.user
       .id({ id: user.id })
@@ -127,7 +128,7 @@ export async function loginConversation(
 Можете попробовать ввести пароль ещё раз или отменить вход через /cancel
     `,
       )
-      .catch() // Ignore "message is not modified" error
+      .catch(ignoreError) // best-effort edit, e.g. "message is not modified"
   }
 
   while (!loginRes?.success) {
@@ -153,7 +154,7 @@ export async function loginConversation(
           msg.message_id,
           `Вход в личный кабинет отменён`,
         )
-        .catch()
+        .catch(ignoreError)
       return { ok: false, cancelled: true }
     }
     await ctx.api
@@ -167,7 +168,7 @@ export async function loginConversation(
 Пробуем войти...
     `,
       )
-      .catch() // Ignore "message is not modified" error
+      .catch(ignoreError) // best-effort edit, e.g. "message is not modified"
     loginRes = await conversation.external(() =>
       api.user
         .id({ id: user.id })
@@ -205,28 +206,30 @@ export async function loginConversation(
             .text("✅ Да", "login_complete_save"),
         },
       )
-      .catch() // Ignore "message is not modified" error
+      .catch(ignoreError) // best-effort edit, e.g. "message is not modified"
+    // Both buttons end the wait; any other update is silently dropped.
+    // The regex is anchored so "login_complete_dontsave" is distinguishable
+    // from "login_complete_save" via the capture group.
     const saveAnswer = await conversation.waitForCallbackQuery(
-      /login_complete_save/,
-      {
-        otherwise: async (ctx) => {
-          log.debug("Logged in without saving", { user: userId })
-          await ctx.api
-            .editMessageText(
-              msg.chat.id,
-              msg.message_id,
-              `
+      /^login_complete_(dont)?save$/,
+    )
+
+    if (saveAnswer.match?.[1]) {
+      // "❌ Нет" — don't save credentials
+      log.debug("Login successful, credentials not saved", { user: userId })
+      await ctx.api
+        .editMessageText(
+          msg.chat.id,
+          msg.message_id,
+          `
 Вход в личный кабинет
 Логин: ${username}
 Пароль: \*\*\*\*\*\*\*\*
 Вход успешен! ${user.fullname ? `Вы вошли как '${getPersonShortname(user.fullname)}'` : ``}`,
-            )
-            .catch() // Ignore "message is not modified" error
-        },
-      },
-    )
-
-    if (saveAnswer.match) {
+        )
+        .catch(ignoreError) // best-effort edit, e.g. "message is not modified"
+    } else {
+      // "✅ Да" — save credentials
       await conversation.external(() =>
         api.user
           .id({ id: user.id })
@@ -245,9 +248,7 @@ export async function loginConversation(
 Вход успешен! ${user.fullname ? `Вы вошли как '${getPersonShortname(user.fullname)}'` : ``}
 Данные для входа сохранены`,
         )
-        .catch() // Ignore "message is not modified" error
-    } else {
-      log.debug("Login successful, credentials not saved", { user: userId })
+        .catch(ignoreError) // best-effort edit, e.g. "message is not modified"
     }
     return { ok: true }
   } else {
