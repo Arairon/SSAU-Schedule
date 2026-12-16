@@ -10,6 +10,7 @@ import { getUser } from "../misc"
 import { sendTimetable } from "./sendTimetable"
 import { sendSelector } from "./selector"
 import { registerTextScheduleViews } from "./textCommands"
+import { getWeekFromDate } from "@ssau-schedule/shared/date"
 
 // TODO: reimplement group chat schedules. sendGroupTimetable below is kept
 // verbatim for reference; its sendTimetable call uses the old signature.
@@ -79,9 +80,9 @@ export async function initSchedule(bot: Bot<Context>) {
       ?.at(1)
     const groupIds = group
       ? await api.ssau.findGroupOrOptions
-          .get({ query: { name: group } })
-          .then((res) => res.data)
-          .catch(() => null)
+        .get({ query: { name: group } })
+        .then((res) => res.data)
+        .catch(() => null)
       : undefined
     let groupId: number | undefined = undefined
     if (group || groupIds) {
@@ -182,6 +183,43 @@ https://${env.SCHED_SERVER_DOMAIN}/api/v0/ics/${cal.uuid}
       { link_preview_options: { is_disabled: true } },
     )
   })
+
+  commands.command(
+    "rasp",
+    "Открыть текущее расписание на ssau.ru/rasp",
+    async (ctx, next) => {
+      if (!ctx.from || !ctx.message) return next()
+
+      const viewer = ctx.session.scheduleViewer
+      const viewerOpen = viewer.chatId === ctx.chat.id
+      let url: string | null = null
+
+      if (viewerOpen && viewer.mode === "teacher" && viewer.teacherId) {
+        url = `https://ssau.ru/rasp?staffId=${viewer.teacherId}`
+        if (viewer.week !== getWeekFromDate(new Date())) url += `&selectedWeek=${viewer.week}`
+      } else {
+        const user = await getUser(ctx, { required: true })
+        if (!user) return
+        const groupId =
+          viewerOpen && viewer.mode === "group"
+            ? (viewer.groupId ?? user.groupId)
+            : user.groupId
+        if (!groupId) {
+          return ctx.reply(
+            "За вами не закреплена группа, я не знаю какое расписание вам отправить :D\nПожалуйста настройте группу через /options",
+          )
+        }
+        url = `https://ssau.ru/rasp?groupId=${groupId}`
+        if (viewerOpen && viewer.week !== getWeekFromDate(new Date())) {
+          url += `&selectedWeek=${viewer.week}`
+        }
+      }
+
+      return ctx.reply(`Публичное расписание:\n${url}`, {
+        link_preview_options: { is_disabled: true },
+      })
+    },
+  )
 
   bot.use(commands)
   return commands
