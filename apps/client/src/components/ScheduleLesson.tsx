@@ -1,6 +1,7 @@
 import {
   BellIcon,
   BellOffIcon,
+  ExternalLinkIcon,
   PenIcon,
   PlusIcon,
   TrashIcon,
@@ -148,8 +149,20 @@ function LessonCard({
         <hr className="my-1 border-white" />
         <p className={"text-sm " + s.teacherStyle}>{lesson.teacher.name}</p>
         <p className="flex w-full flex-row items-center">
-          <a className={"flex-1 grow " + s.placeStyle}>
-            {lesson.isOnline ? "Online" : `${lesson.building} - ${lesson.room}`}
+          <a
+            className={
+              "flex flex-1 grow flex-row items-center gap-1 " + s.placeStyle
+            }
+            href={lesson.conferenceUrl ?? undefined}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Перейти к конференции"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {lesson.isOnline
+              ? "Online"
+              : `${lesson.building} - ${lesson.room}`}
+            {lesson.conferenceUrl && <ExternalLinkIcon size={16} />}
           </a>
           {lesson.subgroup && (
             <a className={s.subgroupStyle}>Подгруппа: {lesson.subgroup}</a>
