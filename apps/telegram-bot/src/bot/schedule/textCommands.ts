@@ -12,7 +12,7 @@ import {
   generateTextLesson,
   generateTextLessonList,
 } from "@ssau-schedule/shared/misc"
-import { getUser } from "../misc"
+import { getUser, ignoreError } from "../misc"
 import { api } from "@/bot/serverClient"
 import type { Context } from "../types"
 import { sendTimetable } from "./sendTimetable"
@@ -273,7 +273,7 @@ ${generateTextLesson(lesson)}
     const week = parseInt(text)
     void ctx.api
       .deleteMessage(ctx.message.chat.id, ctx.message.message_id)
-      .catch()
+      .catch(ignoreError)
 
     if (ctx.session.scheduleViewer.message) {
       return sendTimetable(ctx, {

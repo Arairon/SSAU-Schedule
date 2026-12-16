@@ -1,4 +1,5 @@
 import type { Context } from "../types"
+import { ignoreError } from "../misc"
 
 /**
  * Answer a callback query if the update is one, otherwise send a chat reply
@@ -12,7 +13,7 @@ export function answerCallbackQueryOrReply(ctx: Context, text: string) {
   if (!ctx.chat) return
   return ctx.reply(text).then((m) => {
     setTimeout(() => {
-      void ctx.api.deleteMessage(ctx.chat!.id, m.message_id).catch()
+      void ctx.api.deleteMessage(ctx.chat!.id, m.message_id).catch(ignoreError)
     }, 5000)
   })
 }

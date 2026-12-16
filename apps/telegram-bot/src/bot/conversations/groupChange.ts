@@ -4,7 +4,7 @@ import { type Conversation, createConversation } from "@grammyjs/conversations"
 import type { Context } from "../types"
 import log from "@/bot/logger"
 import { api } from "@/bot/serverClient"
-import { getUser } from "../misc"
+import { getUser, ignoreError } from "../misc"
 import { bot } from ".."
 import { wait } from "./utils"
 
@@ -100,7 +100,7 @@ async function groupChangeConversation(
     if (data === GROUP_CHANGE_CANCEL || text === "/cancel") {
       log.debug("Group change cancelled", { user: tgUserId })
       if (data) {
-        await updCtx.answerCallbackQuery().catch()
+        await updCtx.answerCallbackQuery().catch(ignoreError)
       }
       return ctx.api
         .editMessageText(
@@ -110,13 +110,15 @@ async function groupChangeConversation(
         )
         .then(() => {
           setTimeout(() => {
-            void bot.api.deleteMessage(msg.chat.id, msg.message_id).catch()
+            void bot.api
+              .deleteMessage(msg.chat.id, msg.message_id)
+              .catch(ignoreError)
           }, 5_000)
         })
     }
 
     if (data === GROUP_CHANGE_FROM_LK) {
-      await updCtx.answerCallbackQuery().catch()
+      await updCtx.answerCallbackQuery().catch(ignoreError)
 
       if (!hasLkAccess) {
         log.warn("Group change from LK requested by non-auth user", {
@@ -208,13 +210,15 @@ async function groupChangeConversation(
         )
         .then(() => {
           setTimeout(() => {
-            void bot.api.deleteMessage(msg.chat.id, msg.message_id).catch()
+            void bot.api
+              .deleteMessage(msg.chat.id, msg.message_id)
+              .catch(ignoreError)
           }, 5_000)
         })
     }
 
     if (data?.startsWith(GROUP_CHANGE_SELECT_PREFIX)) {
-      await updCtx.answerCallbackQuery().catch()
+      await updCtx.answerCallbackQuery().catch(ignoreError)
 
       const rawGroupId = data.slice(GROUP_CHANGE_SELECT_PREFIX.length)
       const groupId = Number(rawGroupId)
@@ -254,7 +258,9 @@ async function groupChangeConversation(
         )
         .then(() => {
           setTimeout(() => {
-            void bot.api.deleteMessage(msg.chat.id, msg.message_id).catch()
+            void bot.api
+              .deleteMessage(msg.chat.id, msg.message_id)
+              .catch(ignoreError)
           }, 5_000)
         })
     }
@@ -317,7 +323,9 @@ async function groupChangeConversation(
         )
         .then(() => {
           setTimeout(() => {
-            void bot.api.deleteMessage(msg.chat.id, msg.message_id).catch()
+            void bot.api
+              .deleteMessage(msg.chat.id, msg.message_id)
+              .catch(ignoreError)
           }, 5_000)
         })
     }

@@ -6,7 +6,7 @@ import { getPersonShortname } from "@ssau-schedule/shared/utils"
 import log from "@/bot/logger"
 import { getDefaultSession } from "."
 import { api } from "@/bot/serverClient"
-import { getUser } from "./misc"
+import { getUser, ignoreError } from "./misc"
 import { state } from "../db"
 
 async function reset(_ctx: Context, userId: number) {
@@ -113,7 +113,7 @@ export async function initAccount(bot: Bot<Context>) {
 
   bot.callbackQuery("start_onboarding", async (ctx) => {
     log.info(`Starting onboarding conversation`, { user: ctx.from?.id })
-    await ctx.answerCallbackQuery().catch()
+    await ctx.answerCallbackQuery().catch(ignoreError)
     return ctx.conversation.enter("ONBOARDING")
   })
 

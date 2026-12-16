@@ -1,6 +1,7 @@
 import { type Context as GrammyContext } from "grammy"
 import type { Conversation } from "@grammyjs/conversations"
 import log from "@/bot/logger"
+import { ignoreError } from "../misc"
 
 type WaitOptions = {
   conversation: Conversation
@@ -61,10 +62,10 @@ export async function wait({
       if (update.type === "callback") {
         await update.ctx
           .answerCallbackQuery("Действие недоступно во время диалога")
-          .catch()
+          .catch(ignoreError)
       }
       // else if (update.type === "message") {
-      //   await update.ctx.reply("Действие недоступно во время диалога").catch()
+      //   await update.ctx.reply("Действие недоступно во время диалога").catch(ignoreError)
       // }
     } else return null
   }
@@ -81,7 +82,9 @@ export async function promptForText(
   } = {},
 ): Promise<string | null> {
   if (prompt)
-    await ctx.api.editMessageText(msg.chat.id, msg.message_id, prompt).catch()
+    await ctx.api
+      .editMessageText(msg.chat.id, msg.message_id, prompt)
+      .catch(ignoreError)
 
   while (true) {
     const input = await wait({
@@ -97,7 +100,7 @@ export async function promptForText(
     if (ctx.chat?.id && ctx.message?.message_id)
       await input.ctx.api
         .deleteMessage(ctx.chat.id, ctx.message.message_id)
-        .catch()
+        .catch(ignoreError)
 
     if (text === "/cancel") return null
     return text

@@ -6,7 +6,7 @@ import { getUserPreferences } from "@ssau-schedule/shared/utils"
 import { type Bot } from "grammy"
 import { type Context } from "../types"
 import { api } from "@/bot/serverClient"
-import { getUser } from "../misc"
+import { getUser, ignoreError } from "../misc"
 import { uploadScheduleImage } from "../imageUploading"
 import {
   menuText,
@@ -48,13 +48,13 @@ ${(ctx.session.options.updText ?? "") || menuText[menu] || ""}`
   switch (menu) {
     case "": {
       // The main menu is reachable from a plain message too, where
-      // editMessageText can fail with "message not modified" — keep the
-      // original .catch()
+      // editMessageText can fail with "message is not modified" — the update
+      // is best-effort, so API errors are swallowed
       return ctx.api
         .editMessageText(chat, msgId, newText, {
           reply_markup: renderMainMenu(user, preferences),
         })
-        .catch()
+        .catch(ignoreError)
     }
     case "themes": {
       return ctx.api.editMessageText(chat, msgId, newText, {
@@ -219,7 +219,9 @@ ${Object.values(stylemaps)
         )
         .then((msg) => {
           setTimeout(() => {
-            void ctx.api.deleteMessage(ctx.chat.id, msg.message_id).catch()
+            void ctx.api
+              .deleteMessage(ctx.chat.id, msg.message_id)
+              .catch(ignoreError)
           }, 5000)
         })
     },

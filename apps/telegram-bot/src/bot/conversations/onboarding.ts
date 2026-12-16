@@ -7,6 +7,7 @@ import { getUserPreferences } from "@ssau-schedule/shared/utils"
 import { stylemaps } from "@ssau-schedule/shared/themes/index"
 import { changeUserGroupById } from "./groupChange"
 import { api } from "@/bot/serverClient"
+import { ignoreError } from "../misc"
 import { wait } from "./utils"
 import { loginConversation } from "./login"
 
@@ -49,7 +50,7 @@ async function cancelOnboarding(
       msgId,
       "Начало работы отменено. Вы можете начать заново в любой момент через /start",
     )
-    .catch()
+    .catch(ignoreError)
 }
 
 async function askMode(
@@ -101,11 +102,11 @@ async function askMode(
     if (!data.startsWith(ONBOARD_PREFIX)) {
       await update.ctx
         .answerCallbackQuery("Действие недоступно во время стартового диалога")
-        .catch()
+        .catch(ignoreError)
       continue
     }
 
-    await update.ctx.answerCallbackQuery().catch()
+    await update.ctx.answerCallbackQuery().catch(ignoreError)
 
     if (data === ONBOARD_CANCEL) return null
     if (data === ONBOARD_MODE_AUTHED) return "authed"
@@ -148,10 +149,10 @@ async function askAuthedGroupMode(
     if (!data.startsWith(ONBOARD_PREFIX)) {
       await update.ctx
         .answerCallbackQuery("Действие недоступно во время стартового диалога")
-        .catch()
+        .catch(ignoreError)
       continue
     }
-    await update.ctx.answerCallbackQuery().catch()
+    await update.ctx.answerCallbackQuery().catch(ignoreError)
 
     if (data === ONBOARD_CANCEL) return null
     if (data === ONBOARD_GROUP_KEEP_LK) return "keep"
@@ -197,19 +198,19 @@ async function chooseGroupManually(
     const { text, data } = update
 
     if (text === "/cancel" || data === ONBOARD_CANCEL) {
-      await update.ctx.answerCallbackQuery().catch()
+      await update.ctx.answerCallbackQuery().catch(ignoreError)
       return null
     }
 
     if (data && !data.startsWith(ONBOARD_PREFIX)) {
       await update.ctx
         .answerCallbackQuery("Действие недоступно во время стартового диалога")
-        .catch()
+        .catch(ignoreError)
       continue
     }
 
     if (data?.startsWith(ONBOARD_GROUP_SELECT_PREFIX)) {
-      await update.ctx.answerCallbackQuery().catch()
+      await update.ctx.answerCallbackQuery().catch(ignoreError)
       const groupId = Number(data.slice(ONBOARD_GROUP_SELECT_PREFIX.length))
       if (Number.isNaN(groupId) || groupId <= 0) continue
 
@@ -320,10 +321,10 @@ async function askTheme(
     if (!data.startsWith(ONBOARD_PREFIX)) {
       await update.ctx
         .answerCallbackQuery("Действие недоступно во время стартового диалога")
-        .catch()
+        .catch(ignoreError)
       continue
     }
-    await update.ctx.answerCallbackQuery().catch()
+    await update.ctx.answerCallbackQuery().catch(ignoreError)
 
     if (data === ONBOARD_CANCEL) return null
     if (!data.startsWith(ONBOARD_THEME_PREFIX)) continue
@@ -367,10 +368,10 @@ async function askSubgroup(
     if (!data.startsWith(ONBOARD_PREFIX)) {
       await update.ctx
         .answerCallbackQuery("Действие недоступно во время стартового диалога")
-        .catch()
+        .catch(ignoreError)
       continue
     }
-    await update.ctx.answerCallbackQuery().catch()
+    await update.ctx.answerCallbackQuery().catch(ignoreError)
 
     if (data === ONBOARD_CANCEL) return null
     if (data === ONBOARD_SUBGROUP_BOTH) return 0
@@ -422,10 +423,10 @@ async function askNotifications(
     if (!data.startsWith(ONBOARD_PREFIX)) {
       await update.ctx
         .answerCallbackQuery("Действие недоступно во время стартового диалога")
-        .catch()
+        .catch(ignoreError)
       continue
     }
-    await update.ctx.answerCallbackQuery().catch()
+    await update.ctx.answerCallbackQuery().catch(ignoreError)
 
     if (data === ONBOARD_CANCEL) return null
     if (data === ONBOARD_NOTIFY_ENABLE) return true
@@ -470,10 +471,10 @@ async function askNotifications(
 //     if (!data.startsWith(ONBOARD_PREFIX)) {
 //       await update.ctx
 //         .answerCallbackQuery("Действие недоступно во время стартового диалога")
-//         .catch()
+//         .catch(ignoreError)
 //       continue
 //     }
-//     await update.ctx.answerCallbackQuery().catch()
+//     await update.ctx.answerCallbackQuery().catch(ignoreError)
 
 //     if (data === ONBOARD_CANCEL) return null
 //     if (data === ONBOARD_PROXY_ALLOW) return true

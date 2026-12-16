@@ -4,6 +4,16 @@ import log from "@/bot/logger"
 import type { RedactedUserWithGroup } from "@ssau-schedule/server/src/api/internal/user"
 
 /**
+ * Swallows a rejected promise.
+ * Use with `.catch()` for best-effort Telegram API calls (edits, deletes,
+ * callback answers) where a failure — e.g. "message is not modified" —
+ * should not crash the handler or alert the admin.
+ */
+export function ignoreError(): void {
+  // Deliberately empty.
+}
+
+/**
  * `false` -> failed
  * `null` -> succeeded and returned no user
  * `User` -> succeeded and returned a user
