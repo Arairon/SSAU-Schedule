@@ -320,7 +320,7 @@ export default function ScheduleViewerControls({
         </div>
       )}
 
-      <div className="flex flex-row items-center justify-between gap-4 self-stretch px-2 sm:justify-evenly">
+      <div className="flex flex-row items-center justify-between gap-2 self-stretch px-2 sm:justify-evenly">
         <div className="flex flex-1 flex-row justify-start gap-1">
           <Button className="min-w-16 flex-1" onClick={onPrevWeek}>
             <ArrowLeftIcon />{" "}
@@ -356,7 +356,7 @@ export default function ScheduleViewerControls({
         ) : (
           <button
             type="button"
-            className="rounded-md px-2 tabular-nums transition-colors hover:bg-accent hover:text-accent-foreground"
+            className="cursor-pointer rounded-md border-x-2 border-border px-2 tabular-nums transition-colors hover:bg-accent hover:text-accent-foreground"
             title="Перейти к неделе"
             onClick={() => setWeekEditing(true)}
           >

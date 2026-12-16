@@ -13,6 +13,10 @@ export const UserSchema = z.object({
   // password: z.string().nullable(),
   fullname: z.string().nullable(),
   groupId: z.number().nullable(),
+  group: z.object({
+    id: z.number(),
+    name: z.string(),
+  }).nullable(),
   authCookie: z.boolean(), // Redacted
   authCookieExpiresAt: z.coerce.date(),
   sessionExpiresAt: z.coerce.date(),

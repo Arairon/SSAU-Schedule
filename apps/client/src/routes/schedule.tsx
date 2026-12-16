@@ -67,6 +67,7 @@ function App() {
 }
 
 function Schedule() {
+  const { user } = useAuth()
   const today = new Date()
   const [weekNumber, setWeekNumber] = useState(getWeekFromDate(today))
 
@@ -200,11 +201,23 @@ function Schedule() {
         </div>
       )
     }
+
+    let requestedGroup: string|null = null
+    if (activeView?.kind === "group")
+      requestedGroup = search.groupName ?? null
+    else if (activeView?.kind !== "teacher")
+      requestedGroup = user?.group?.name ?? null
+    
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- intentional feature flag, disabled on this branch
     if (CUSTOM_LESSON_EDITING_ENABLED) {
-      return <ScheduleViewerWithEditor schedule={data} />
+      return (
+        <ScheduleViewerWithEditor
+          schedule={data}
+          requestedGroup={requestedGroup}
+        />
+      )
     }
-    return <ScheduleViewer schedule={data} />
+    return <ScheduleViewer schedule={data} requestedGroup={requestedGroup} />
   }
 
   return (

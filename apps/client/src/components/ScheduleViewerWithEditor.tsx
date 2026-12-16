@@ -30,8 +30,10 @@ type CustomizationDataPayload = Partial<CustomizationData> & {
 
 export default function ScheduleViewerWithEditor({
   schedule,
+  requestedGroup = null,
 }: {
   schedule: Timetable
+  requestedGroup?: string | null
 }) {
   const {
     isDeleteDialogOpen,
@@ -141,7 +143,11 @@ export default function ScheduleViewerWithEditor({
 
   return (
     <Dialog open={isDeleteDialogOpen || isEditDialogOpen}>
-      <ScheduleViewer schedule={schedule} editingEnabled={true} />
+      <ScheduleViewer
+        schedule={schedule}
+        editingEnabled={true}
+        requestedGroup={requestedGroup}
+      />
 
       {isEditDialogOpen && (
         <DialogContent showCloseButton={false}>

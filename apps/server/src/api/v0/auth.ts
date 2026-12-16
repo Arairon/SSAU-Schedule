@@ -22,6 +22,7 @@ import {
   issueAccessTokenCookie,
   issueRefreshTokenCookie,
 } from "@/server/lib/authCookie"
+import type { Group } from "@/server/generated/prisma/client"
 
 export type AuthData = {
   userId: number
@@ -56,12 +57,13 @@ type redactedUser = {
 }
 
 function redactUser(
-  user: {
+  user: ({
     id: number
     tgId: bigint
     password: string | null
     authCookie: string | null
-  } | null,
+    group?: Group | null
+  } & Record<string, unknown>) | null,
 ): redactedUser | null {
   if (!user) {
     return null
@@ -249,15 +251,19 @@ export const auth = new Elysia()
   })
   .get("/auth/whoami", async ({ auth, set }) => {
     const dbUser = auth?.userId
-      ? await db.user.findUnique({ where: { id: auth.userId } })
+      ? await db.user.findUnique({
+        where: { id: auth.userId },
+        include: { group: true },
+      })
       : null
     const user = redactUser(dbUser)
-    return { auth, error: set.headers["authorization-error"], user }
+    return {
+      auth,
+      error: set.headers["authorization-error"],
+      user: user
+    }
   })
   .post("/auth/logout", async ({ cookie: { accessToken, refreshToken } }) => {
-    // No auth required: the refresh cookie itself is the proof of session.
-    // Revoke the whole rotation family so no outstanding rotated token
-    // survives the logout.
     const parsed = parseRefreshToken(refreshToken.value as string)
     if (parsed) {
       const token = await db.userRefreshToken.findUnique({

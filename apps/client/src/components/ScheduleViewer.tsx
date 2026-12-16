@@ -25,9 +25,11 @@ const WEEKDAYS = [
 export default function ScheduleViewer({
   schedule,
   editingEnabled = false,
+  requestedGroup = null,
 }: {
   schedule: Timetable
   editingEnabled?: boolean
+  requestedGroup?: string | null
 }) {
   let columnHeight = schedule.days.reduce((a, day) => {
     const t = day.lessons.reduce(
@@ -87,7 +89,13 @@ export default function ScheduleViewer({
     )
   }
 
-  function ScheduleDay({ day }: { day: (typeof schedule.days)[number] }) {
+  function ScheduleDay({
+    day,
+    requestedGroup,
+  }: {
+    day: (typeof schedule.days)[number]
+    requestedGroup?: string | null
+  }) {
     const dayIndex = day.weekday
     return (
       <>
@@ -112,6 +120,7 @@ export default function ScheduleViewer({
               key={`lesson_${dayIndex}.${index}`}
               lesson={lesson}
               hasMenu={editingEnabled}
+              requestedGroup={requestedGroup}
             />
           )
         })}
@@ -233,11 +242,21 @@ export default function ScheduleViewer({
       )
     }
     // Пары есть
-    if (isMobile) return <ScheduleDay day={schedule.days[currentDay]} />
+    if (isMobile)
+      return (
+        <ScheduleDay
+          day={schedule.days[currentDay]}
+          requestedGroup={requestedGroup}
+        />
+      )
     return (
       <>
         {schedule.days.map((day) => (
-          <ScheduleDay key={day.beginTime.toString()} day={day} />
+          <ScheduleDay
+            key={day.beginTime.toString()}
+            day={day}
+            requestedGroup={requestedGroup}
+          />
         ))}
       </>
     )

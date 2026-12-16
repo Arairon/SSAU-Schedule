@@ -5,7 +5,9 @@ import {
   PenIcon,
   PlusIcon,
   TrashIcon,
+  UsersIcon,
 } from "lucide-react"
+import { useState } from "react"
 import { getWeekFromDate } from "@ssau-schedule/shared/date"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
@@ -76,18 +78,28 @@ export function ScheduleLessonWindow({
 export function ScheduleLesson({
   lesson,
   hasMenu = true,
+  requestedGroup = null,
 }: {
   lesson: TimetableLesson | null
   hasMenu?: boolean
+  requestedGroup?: string | null
 }) {
   if (!lesson) return <ScheduleLessonWindow hasMenu={false} />
   return (
     <div className="flex flex-col gap-1">
       {[lesson, ...lesson.alts].map((l) =>
         hasMenu ? (
-          <ScheduleSingleLessonInteractive key={l.id} lesson={l} />
+          <ScheduleSingleLessonInteractive
+            key={l.id}
+            lesson={l}
+            requestedGroup={requestedGroup}
+          />
         ) : (
-          <ScheduleSingleLesson key={l.id} lesson={l} />
+          <ScheduleSingleLesson
+            key={l.id}
+            lesson={l}
+            requestedGroup={requestedGroup}
+          />
         ),
       )}
     </div>
@@ -95,6 +107,45 @@ export function ScheduleLesson({
 }
 
 type CustomizedState = "added" | "removed" | "modified" | null
+
+function groupGrouplist(groups: string[]) {
+  const result: Record<string, string[]> = {}
+  for (const group of [...groups].sort()) {
+    const [number, spec] = group.split("-")
+    if (!result[spec]) result[spec] = []
+    result[spec].push(number)
+  }
+  return result
+}
+
+function GroupList({
+  groups,
+  style,
+}: {
+  groups: string[]
+  style: string
+}) {
+  return (
+    <div className={style + " flex flex-col gap-1"}>
+      {Object.entries(groupGrouplist(groups)).map(([spec, numbers]) => (
+        <div key={spec} className="flex flex-row items-center gap-1">
+          <div
+            className="grid grid-flow-row gap-x-1"
+            style={{
+              gridTemplateColumns: `repeat(${Math.min(numbers.length, 4)}, auto)`,
+            }}
+          >
+            {numbers.map((number) => (
+              <a key={number}>{number}</a>
+            ))}
+          </div>
+          <a> - </a>
+          <div>{spec}</div>
+        </div>
+      ))}
+    </div>
+  )
+}
 
 function getCustomizedState(
   lesson: TimetableLesson,
@@ -125,12 +176,24 @@ function LessonCard({
   lesson,
   customized,
   className = "flex-1",
+  requestedGroup = null,
 }: {
   lesson: TimetableLesson
   customized: CustomizedState
   className?: string
+  /** Group whose schedule is being viewed; others are revealed on demand. */
+  requestedGroup?: string | null
 }) {
   const s = stylemap.lessonTypes[lesson.type]
+  const [groupsOpen, setGroupsOpen] = useState(requestedGroup === null)
+
+  // Show the toggle only when the lesson involves groups other than the
+  // requested one. Without a known requested group (own schedule, teacher
+  // view), any multi-group lesson counts.
+  const otherGroups = requestedGroup
+    ? lesson.groups.filter((g) => g !== requestedGroup)
+    : lesson.groups
+
   return (
     <div
       className={
@@ -151,7 +214,8 @@ function LessonCard({
         <p className="flex w-full flex-row items-center">
           <a
             className={
-              "flex flex-1 grow flex-row items-center gap-1 " + s.placeStyle
+              "flex flex-1 grow flex-row items-center gap-1 whitespace-nowrap " +
+              s.placeStyle
             }
             href={lesson.conferenceUrl ?? undefined}
             target="_blank"
@@ -168,7 +232,25 @@ function LessonCard({
             <a className={s.subgroupStyle}>Подгруппа: {lesson.subgroup}</a>
           )}
           {lesson.isIet && <a className={s.ietStyle}>ИОТ</a>}
+          {otherGroups.length > 0 && (
+            <button
+              type="button"
+              className="shrink-0 rounded-sm p-1 transition-colors hover:bg-white/20"
+              title="Другие группы на этой паре"
+              aria-expanded={groupsOpen}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation()
+                setGroupsOpen((open) => !open)
+              }}
+            >
+              <UsersIcon size={16} />
+            </button>
+          )}
         </p>
+        {groupsOpen && otherGroups.length > 0 && (
+          <GroupList groups={otherGroups} style={s.groupListStyle} />
+        )}
       </div>
     </div>
   )
@@ -176,11 +258,19 @@ function LessonCard({
 
 export function ScheduleSingleLesson({
   lesson,
+  requestedGroup = null,
 }: {
   lesson: TimetableLesson | null
+  requestedGroup?: string | null
 }) {
   if (!lesson) return <ScheduleLessonWindow hasMenu={false} />
-  return <LessonCard lesson={lesson} customized={getCustomizedState(lesson)} />
+  return (
+    <LessonCard
+      lesson={lesson}
+      customized={getCustomizedState(lesson)}
+      requestedGroup={requestedGroup}
+    />
+  )
 }
 
 type CustomizationDataPayload = Partial<CustomizationData> & {
@@ -192,9 +282,11 @@ type CustomizationDataPayload = Partial<CustomizationData> & {
 export function ScheduleSingleLessonInteractive({
   lesson,
   hasMenu = true,
+  requestedGroup = null,
 }: {
   lesson: TimetableLesson | null
   hasMenu?: boolean
+  requestedGroup?: string | null
 }) {
   const { openEditDialog, openDeleteDialog } = useEditorState()
   const queryClient = useQueryClient()
@@ -256,7 +348,13 @@ export function ScheduleSingleLessonInteractive({
   const customized = getCustomizedState(lesson)
 
   if (!hasMenu)
-    return <LessonCard lesson={lesson} customized={customized} />
+    return (
+      <LessonCard
+        lesson={lesson}
+        customized={customized}
+        requestedGroup={requestedGroup}
+      />
+    )
 
   function toggleLessonHidden() {
     toggleHidden.mutate()
@@ -269,6 +367,7 @@ export function ScheduleSingleLessonInteractive({
           lesson={lesson}
           customized={customized}
           className="flex-1 cursor-pointer"
+          requestedGroup={requestedGroup}
         />
       </DropdownMenuTrigger>
 
