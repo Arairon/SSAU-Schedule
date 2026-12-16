@@ -214,6 +214,7 @@ function Schedule() {
         activeView={activeView}
         onPrevWeek={() => setWeekNumber(weekNumber - 1)}
         onNextWeek={() => setWeekNumber(weekNumber + 1)}
+        onJumpToWeek={setWeekNumber}
         onSelect={handleSelect}
         onClearView={handleClearView}
         onOpenSettings={() => toast("Not implemented yet")}

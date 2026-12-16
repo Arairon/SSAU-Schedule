@@ -26,6 +26,46 @@ export type ScheduleViewTarget = {
 
 const SEARCH_DEBOUNCE_MS = 300
 const SEARCH_MIN_QUERY_LENGTH = 2
+const MIN_WEEK = 1
+const MAX_WEEK = 52
+
+/** Small centered numeric input used to jump to an arbitrary week. */
+function WeekNumberInput({
+  defaultValue,
+  onCommit,
+  onCancel,
+}: {
+  defaultValue: number
+  onCommit: (week: number) => void
+  onCancel: () => void
+}) {
+  const commit = (value: string) => {
+    const week = parseInt(value.trim(), 10)
+    if (Number.isNaN(week)) {
+      onCancel()
+      return
+    }
+    onCommit(Math.min(Math.max(week, MIN_WEEK), MAX_WEEK))
+  }
+
+  return (
+    <Input
+      type="number"
+      inputMode="numeric"
+      min={MIN_WEEK}
+      max={MAX_WEEK}
+      defaultValue={defaultValue}
+      className="h-9 w-20 px-2 text-center tabular-nums dark:bg-background"
+      autoFocus
+      aria-label="Номер недели"
+      onKeyDown={(e) => {
+        if (e.key === "Enter") commit(e.currentTarget.value)
+        else if (e.key === "Escape") onCancel()
+      }}
+      onBlur={(e) => commit(e.currentTarget.value)}
+    />
+  )
+}
 
 /**
  * Search input with debounced server-side suggestions. Owns its own query
@@ -236,6 +276,7 @@ export default function ScheduleViewerControls({
   activeView = null,
   onPrevWeek,
   onNextWeek,
+  onJumpToWeek,
   onSelect,
   onClearView,
   onOpenSettings,
@@ -245,6 +286,8 @@ export default function ScheduleViewerControls({
   activeView?: ScheduleViewTarget | null
   onPrevWeek: () => void
   onNextWeek: () => void
+  /** Called with a validated week number when the user jumps to a week. */
+  onJumpToWeek: (week: number) => void
   /** Called when a search suggestion is committed. */
   onSelect: (result: SearchResult) => void
   /** Called when the user clears the active foreign schedule. */
@@ -253,6 +296,7 @@ export default function ScheduleViewerControls({
   onOpenSettings?: () => void
 }) {
   const [searchOpen, setSearchOpen] = useState(false)
+  const [weekEditing, setWeekEditing] = useState(false)
 
   // Committing a selection keeps the mobile searchbar open: it doubles as
   // the display for what the user is currently viewing.
@@ -300,7 +344,25 @@ export default function ScheduleViewerControls({
           </div>
         </div>
 
-        <a className="px-2">Неделя: {weekNumber}</a>
+        {weekEditing ? (
+          <WeekNumberInput
+            defaultValue={weekNumber}
+            onCommit={(week) => {
+              setWeekEditing(false)
+              onJumpToWeek(week)
+            }}
+            onCancel={() => setWeekEditing(false)}
+          />
+        ) : (
+          <button
+            type="button"
+            className="rounded-md px-2 tabular-nums transition-colors hover:bg-accent hover:text-accent-foreground"
+            title="Перейти к неделе"
+            onClick={() => setWeekEditing(true)}
+          >
+            Неделя: {weekNumber}
+          </button>
+        )}
 
         <div className="flex flex-1 flex-row justify-end gap-1">
           {/* Settings: icon-only on small screens, expands with a label on larger ones */}
