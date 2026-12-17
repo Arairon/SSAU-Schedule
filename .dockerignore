@@ -1,11 +1,37 @@
-apps/client/node_modules
-apps/server/node_modules
+# Dependencies are installed inside the image (deps stage); never leak the
+# host's node_modules into the build context — COPY merges them over the clean
+# install, which can shadow musl binaries with glibc ones.
+**/node_modules
+
+# Build artifacts are rebuilt inside the image.
+**/dist
+**/log
+**/.next
+**/*.tsbuildinfo
+
+# Local state and databases.
 apps/server/prisma/dev.db
 apps/server/db/
+apps/server/state.json
+**/*.sqlite*
+
+# Env files are runtime-only and must never be baked into an image.
 **/.env
+**/.env.*
+
+# VCS / CI / editor / docs and other files not needed for a build.
 **/Dockerfile
 **/.dockerignore
-**/npm-debug.log
-**/README.md
-**/.next
 **/.git
+.github/
+.forgejo/
+.vscode/
+.config/
+docs/
+dist-types/
+generated/
+TODOS
+
+# Stray npm artifacts in a bun workspace.
+**/package-lock.json
+**/npm-debug.log

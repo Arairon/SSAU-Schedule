@@ -1,0 +1,9 @@
+{
+  "name": "ssau-schedule-prisma-runner",
+  "private": true,
+  "description": "Minimal manifest for the prisma CLI installed into the server image for `migrate deploy` at container start. Versions are pinned exactly and locked in bun.lock.",
+  "dependencies": {
+    "dotenv": "17.4.2",
+    "prisma": "7.10.1"
+  }
+}

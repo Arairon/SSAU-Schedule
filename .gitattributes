@@ -1,0 +1,5 @@
+# Dockerfiles must stay LF: CRLF breaks heredoc terminators and gets baked
+# into shell strings in some tooling.
+*.Dockerfile text eol=lf
+Dockerfile text eol=lf
+*.sh text eol=lf
