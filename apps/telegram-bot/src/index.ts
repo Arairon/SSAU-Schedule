@@ -9,6 +9,9 @@ import { apiApp } from "./api"
 import cors from "@elysiajs/cors"
 import { api } from "./serverClient"
 import type { Update } from "grammy/types"
+import { initCrashGuard } from "./bot/crashGuard"
+
+initCrashGuard()
 
 let requestIdCounter = 0
 
@@ -60,15 +63,21 @@ const app = new Elysia()
       env.NODE_ENV === "production" &&
       path.startsWith("/api/") // Ignore errors on non-API routes
     ) {
-      void api.tasks.scheduleMessages.post([
-        {
-          chatId: env.SCHED_BOT_ADMIN_TGID.toString(),
-          sendAt: new Date(),
-          text: `(${requestId}) Error in request ${request.method} ${path}: ${JSON.stringify(error)}`,
-          source: "ElysiaError",
-          entities: [],
-        },
-      ])
+      void api.tasks
+        .scheduleMessages.post([
+          {
+            chatId: env.SCHED_BOT_ADMIN_TGID.toString(),
+            sendAt: new Date(),
+            text: `(${requestId}) Error in request ${request.method} ${path}: ${JSON.stringify(error)}`,
+            source: "ElysiaError",
+            entities: [],
+          },
+        ])
+        .catch((e: unknown) => {
+          log.error("Failed to report request error to admin", {
+            object: e instanceof Error ? e : String(e),
+          })
+        })
     }
   })
   .onAfterResponse(async ({ request, set }) => {

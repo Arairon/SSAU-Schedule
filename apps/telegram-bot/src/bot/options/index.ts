@@ -91,7 +91,9 @@ ${(ctx.session.options.updText ?? "") || menuText[menu] || ""}`
 
 export async function openSettings(ctx: Context, menu?: string) {
   if (ctx.session.options.message)
-    void ctx.api.deleteMessage(ctx.chat!.id, ctx.session.options.message)
+    void ctx.api
+      .deleteMessage(ctx.chat!.id, ctx.session.options.message)
+      .catch(ignoreError)
   ctx.session.options = {
     message: 0,
     menu: menu ?? "",

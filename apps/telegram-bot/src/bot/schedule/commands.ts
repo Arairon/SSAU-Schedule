@@ -6,7 +6,7 @@ import { env } from "@/bot/env"
 import { api } from "@/bot/serverClient"
 import { handleError } from "../index"
 import { openSettings } from "../options"
-import { getUser } from "../misc"
+import { getUser, ignoreError } from "../misc"
 import { sendTimetable } from "./sendTimetable"
 import { sendSelector } from "./selector"
 import { registerTextScheduleViews } from "./textCommands"
@@ -146,7 +146,7 @@ export async function initSchedule(bot: Bot<Context>) {
     if (ctx.chat?.type !== "private") {
       return ctx.reply("Настройки доступны только в личнем чате")
     }
-    void ctx.answerCallbackQuery()
+    void ctx.answerCallbackQuery().catch(ignoreError)
     return openSettings(ctx)
   })
 

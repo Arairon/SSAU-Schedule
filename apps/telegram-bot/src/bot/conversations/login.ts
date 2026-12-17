@@ -183,7 +183,9 @@ export async function loginConversation(
   if (loginRes?.success) {
     const user = loginRes.user
     await conversation.external(() => {
-      void api.cache.week.invalidate.patch({ owner: user.id })
+      void api.cache.week.invalidate.patch({ owner: user.id }).catch(() => {
+        /* best-effort cache invalidation */
+      })
     })
     await conversation.external(() => {
       log.debug(`Login successful`, { user: userId })

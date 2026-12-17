@@ -21,6 +21,7 @@ import type { Update } from "grammy/types"
 import { getVersionString } from "@ssau-schedule/shared/version"
 import { db, state } from "../db"
 import { BunSQLiteAdapter } from "./storageAdapter"
+import { ignoreError } from "./misc"
 
 function createBot(): GrammyBot<Context> {
   return new GrammyBot<Context>(env.SCHED_BOT_TOKEN)
@@ -83,8 +84,8 @@ async function initBot(bot: GrammyBot<Context>) {
 
   setTimeout(() => {
     if (env.SCHED_BOT_ADMIN_TGID && env.NODE_ENV === "production") {
-      try {
-        void bot.api.sendMessage(
+      void bot.api
+        .sendMessage(
           env.SCHED_BOT_ADMIN_TGID,
           `\
 Бот запущен!
@@ -93,9 +94,11 @@ async function initBot(bot: GrammyBot<Context>) {
 Хост: ${env.SCHED_HOST_NAME}
           `,
         )
-      } catch {
-        log.error("Failed to notify admin about bot start")
-      }
+        .catch((e: unknown) => {
+          log.error("Failed to notify admin about bot start", {
+            object: e instanceof Error ? e : String(e),
+          })
+        })
     }
   }, 3000)
 
@@ -196,29 +199,38 @@ async function initBot(bot: GrammyBot<Context>) {
     })
     if (state.admin.forwardDms && env.SCHED_BOT_ADMIN_TGID) {
       if (ctx.from.id !== env.SCHED_BOT_ADMIN_TGID) {
-        try {
-          void ctx.forwardMessage(`${env.SCHED_BOT_ADMIN_TGID}`)
-        } catch (e) {
-          log.warn("Error during forward", { user: ctx.from.id, object: { error: e } })
-          void ctx.api.sendMessage(`${env.SCHED_BOT_ADMIN_TGID}`,
-            `@${ctx.from.username} (${ctx.from.first_name} #${ctx.from.id})\n` + ctx.message.text
-          )
-        }
+        void ctx
+          .forwardMessage(`${env.SCHED_BOT_ADMIN_TGID}`)
+          .catch((e: unknown) => {
+            log.warn("Error during forward", {
+              user: ctx.from.id,
+              object: { error: e },
+            })
+            void ctx.api
+              .sendMessage(
+                `${env.SCHED_BOT_ADMIN_TGID}`,
+                `@${ctx.from.username} (${ctx.from.first_name} #${ctx.from.id})\n` +
+                  ctx.message.text,
+              )
+              .catch(ignoreError)
+          })
       } else if (ctx.message.reply_to_message) {
         if (ctx.message.reply_to_message.forward_origin?.type === "user") {
           const originalSender = ctx.message.reply_to_message.forward_origin.sender_user
           if (state.admin.forwardRepliesToDms) {
-            void ctx.react("⚡")
-            void ctx.forwardMessage(originalSender.id)
+            void ctx.react("⚡").catch(ignoreError)
+            void ctx.forwardMessage(originalSender.id).catch(ignoreError)
           } else {
-            void ctx.react("✍")
-            void ctx.api.sendMessage(originalSender.id, ctx.message.text, {
-              entities: ctx.message.entities,
-              reply_parameters: {
-                message_id: ctx.message.reply_to_message.message_id,
-                allow_sending_without_reply: true
-              }
-            })
+            void ctx.react("✍").catch(ignoreError)
+            void ctx.api
+              .sendMessage(originalSender.id, ctx.message.text, {
+                entities: ctx.message.entities,
+                reply_parameters: {
+                  message_id: ctx.message.reply_to_message.message_id,
+                  allow_sending_without_reply: true
+                }
+              })
+              .catch(ignoreError)
           }
         }
       }

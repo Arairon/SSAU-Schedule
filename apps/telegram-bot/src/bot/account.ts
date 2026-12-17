@@ -120,20 +120,18 @@ export async function initAccount(bot: Bot<Context>) {
   bot.callbackQuery("start_reset_cancel", async (ctx) => {
     log.debug("start_reset_cancel", { user: ctx.from.id })
     if (ctx.callbackQuery.message?.message_id)
-      void ctx.api.deleteMessage(
-        ctx.from.id,
-        ctx.callbackQuery.message?.message_id,
-      )
+      void ctx.api
+        .deleteMessage(ctx.from.id, ctx.callbackQuery.message?.message_id)
+        .catch(ignoreError)
     await ctx.answerCallbackQuery()
   })
 
   bot.callbackQuery("start_reset_confirm", async (ctx) => {
     log.debug("start_reset_confirm", { user: ctx.from.id })
     if (ctx.callbackQuery.message?.message_id)
-      void ctx.api.deleteMessage(
-        ctx.from.id,
-        ctx.callbackQuery.message?.message_id,
-      )
+      void ctx.api
+        .deleteMessage(ctx.from.id, ctx.callbackQuery.message?.message_id)
+        .catch(ignoreError)
     await ctx.answerCallbackQuery()
     return reset(ctx, ctx.from.id).then(() => start(ctx, ctx.from.id))
   })
@@ -156,14 +154,15 @@ ${user.authCookie ? "" : "\nУ вас слетела сессия. Пробуе�
             .lk.updateInfo.post(null, { query: { overrideGroup: false } })
             .then((res) => {
               if (res.status === 200) {
-                void ctx.reply("Сессия успешно обновлена")
+                void ctx.reply("Сессия успешно обновлена").catch(ignoreError)
               } else {
                 void ctx.reply(`\
 При обновлении сессии произошла ошибка. Попробуйте выйти и войти через /logout и /login.
 Если ошибка продолжает повторяться - свяжитесь с ${env.SCHED_BOT_ADMIN_CONTACT}
-`)
+`).catch(ignoreError)
               }
             })
+            .catch(ignoreError)
         }
         return
       }
@@ -276,7 +275,7 @@ ${env.SCHED_BOT_ADMIN_CONTACT !== "@arairon" ? `Администратор бо�
   })
 
   commands.command("app", "Переход в веб приложение", async (ctx) => {
-    void ctx.deleteMessage()
+    void ctx.deleteMessage().catch(ignoreError)
     const previewRequested = ctx.message?.text.includes("idontcare") ?? false
     // webappPreviewEnabled opens only the '/app idontcare' preview;
     // the '/start [code]' login flow stays gated on webappEnabled alone.

@@ -37,15 +37,22 @@ export const app = new Elysia({ prefix: "/internal" }).guard(
             object: body,
           })
           if (env.SCHED_BOT_ADMIN_TGID && env.NODE_ENV === "production") {
-            void bot.api.sendMessage(
-              env.SCHED_BOT_ADMIN_TGID,
-              `\
+            void bot.api
+              .sendMessage(
+                env.SCHED_BOT_ADMIN_TGID,
+                `\
 Сервер запущен!
 Если вы видите это не в момент запуска, то значит сервер крашнулся :D
 Версия: ${body.version}
 Хост: ${body.host}
 `,
-            )
+              )
+              .catch((e: unknown) => {
+                log.error("Failed to notify admin about server start", {
+                  tag: "API",
+                  object: e instanceof Error ? e : String(e),
+                })
+              })
           }
         },
         {

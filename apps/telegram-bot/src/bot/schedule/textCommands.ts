@@ -336,9 +336,11 @@ ${generateTextLesson(lesson)}
       .then((res) => res.data)
       .catch(() => null)
     if (!teachers || (Array.isArray(teachers) && teachers.length === 0)) {
-      void ctx.reply(
-        "Преподаватель с таким именем не найден\nПопробуйте ввести фамилию или фамилию и имя\nПример: 'Иванов' или 'Иванов Иван'",
-      )
+      void ctx
+        .reply(
+          "Преподаватель с таким именем не найден\nПопробуйте ввести фамилию или фамилию и имя\nПример: 'Иванов' или 'Иванов Иван'",
+        )
+        .catch(ignoreError)
       return next()
     }
     if (Array.isArray(teachers)) {

@@ -30,7 +30,7 @@ function describeUser(user: NonNullable<Context["from"]>) {
   return `@${user.username} (${user.first_name}${user.last_name ? ` ${user.last_name}` : ""}) #${user.id}`
 }
 
-async function sendBugReportToAdmin(ctx: Context, askedToBeNotified: boolean = false) {
+async function sendBugReportToAdmin(ctx: Context, askedToBeNotified = false) {
   const user = ctx.from
   const msg = ctx.msg
   if (!user || !msg) return
